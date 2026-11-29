@@ -167,6 +167,7 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 154 | 2026-11-27 | Designing an Online Code Judge: Sandboxed Execution, Submission Queues, and Verdicts | `2026-11-27-online-code-judge-design` |
 | 155 | 2026-11-27 | Designing a Promo Code System: Redemption Limits, Atomic Claims, and Abuse Prevention | `2026-11-27-promo-code-system-design` |
 | 156 | 2026-11-28 | Designing Threaded Comments: Storing, Querying, and Paginating Nested Replies | `2026-11-28-threaded-comments-design` |
+| 157 | 2026-11-29 | Designing a Reviews and Ratings System: Aggregates, Fair Ranking, and Abuse Resistance | `2026-11-29-reviews-ratings-system-design` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

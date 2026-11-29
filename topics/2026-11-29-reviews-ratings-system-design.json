@@ -1,0 +1,80 @@
+{
+  "id": "2026-11-29-reviews-ratings-system-design",
+  "date": "2026-11-29",
+  "title": "Designing a Reviews and Ratings System: Aggregates, Fair Ranking, and Abuse Resistance",
+  "category": "system-design",
+  "lesson": "A reviews and ratings system (product reviews, app store ratings, restaurant reviews) lets users attach a star rating and optional text to an item, and shows everyone else an average rating, a star distribution, and a ranked list of reviews. Reads dominate heavily: an item page is viewed thousands of times for every review written, and the average rating appears on search results and listing pages for many items at once. That read pattern drives the core design decision: never compute an average by scanning all reviews at read time. Instead, keep a precomputed aggregate per item, typically the count of reviews at each star level (1 through 5), from which the total count, the sum, the mean, and the distribution histogram can all be derived cheaply.\n\nThe write path keeps that aggregate correct. A new review increments the counter for its star level; an edit that changes a rating from 2 to 5 must decrement the 2-star counter and increment the 5-star counter, and a deletion decrements. Storing per-star counts rather than just a running average makes these corrections exact, since you can always subtract precisely what a review contributed. A uniqueness constraint on (user_id, item_id) enforces one review per user per item and turns a duplicate submission into an update rather than a second vote. Aggregate updates are often applied asynchronously from a review event stream, so the displayed average can lag by seconds, which is an acceptable eventual-consistency trade-off; a periodic job can recompute aggregates from the source-of-truth review table to repair any drift caused by lost or double-applied events.\n\nRanking items by rating has a well-known trap: a product with a single 5-star review has a higher raw average than one with 4.8 stars across 2,000 reviews, but the second is far more trustworthy. A common fix is a Bayesian (damped) average, which blends the item's ratings with a prior: (C * m + sum_of_ratings) / (C + n), where m is the global average rating, C is a confidence weight that behaves like C phantom reviews at the global mean, and n is the item's review count. With few reviews the score stays near m; as n grows, the item's own ratings dominate. For ranking reviews themselves by 'helpful' votes, a similar idea applies: sorting by the lower bound of the Wilson score confidence interval on the fraction of helpful votes avoids letting a review with 1 of 1 helpful votes outrank one with 95 of 100.\n\nTrust and abuse resistance are as important as storage. Fake reviews, review bombing, and incentivized ratings distort aggregates, so systems typically mark reviews from verified purchasers, rate-limit submissions per account and device, and run new reviews through an asynchronous moderation pipeline (automated text and behavior signals, with human review for borderline cases) before or shortly after publishing. Sudden bursts of negative ratings on one item can be detected as anomalies and temporarily held. Because moderation can remove a review after it has been counted, removal must flow through the same decrement path as a user deletion, keeping the aggregate consistent with the set of visible reviews.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Why do many ratings systems store a per-item count of reviews at each star level instead of only a running average?",
+      "options": [
+        "It uses less storage than a single average field",
+        "It lets edits and deletions be applied exactly and also yields the star histogram",
+        "It removes the need for a uniqueness constraint on reviews",
+        "It makes the average strongly consistent without any coordination"
+      ],
+      "answer": 1,
+      "explanation": "Per-star counts let you subtract exactly what a review contributed on edit or delete, and the count, mean, and distribution all derive from them."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Sorting items by raw average rating is a fair way to rank them, since an item with one 5-star review genuinely deserves to outrank one averaging 4.8 over 2,000 reviews.",
+      "answer": false,
+      "explanation": "A single review carries little evidence, so damped scores like a Bayesian average pull low-count items toward the global mean before ranking."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "A ranking score of (C * m + sum_of_ratings) / (C + n), which pulls items with few reviews toward the global mean m, is called a ____ average.",
+      "answer": "Bayesian",
+      "acceptable": [
+        "bayesian",
+        "damped",
+        "Bayesian average",
+        "damped average"
+      ],
+      "explanation": "The Bayesian average treats C as phantom reviews at the global mean, so an item's own ratings dominate only once it has enough of them."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order the steps when a user edits an existing review from 2 stars to 5 stars, earliest first.",
+      "items": [
+        "Decrement the item's 2-star counter and increment its 5-star counter",
+        "User submits the edited rating",
+        "Update the stored review row's rating, matched by its (user_id, item_id) key",
+        "Item pages read the updated aggregate and show the new average"
+      ],
+      "answer": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "explanation": "The edit is written to the source-of-truth review row first, then the aggregate is corrected by moving one count between star levels, after which reads reflect it."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "Review A has 1 of 1 helpful votes; review B has 95 of 100. Which ordering method most sensibly ranks B above A?",
+      "options": [
+        "Sort by raw helpful fraction",
+        "Sort by most recent first",
+        "Sort by the lower bound of the Wilson score confidence interval",
+        "Sort by total votes including unhelpful ones"
+      ],
+      "answer": 2,
+      "explanation": "The Wilson lower bound penalizes small samples, so 95/100 scores higher than an uncertain 1/1."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "When moderation removes a review that was already counted, the system should run the same aggregate-decrement path as a user deletion.",
+      "answer": true,
+      "explanation": "Routing removals through the decrement path keeps the aggregate consistent with the set of reviews that are actually visible."
+    }
+  ]
+}

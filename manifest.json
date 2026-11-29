@@ -1118,5 +1118,12 @@
     "title": "Designing Threaded Comments: Storing, Querying, and Paginating Nested Replies",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-11-29-reviews-ratings-system-design",
+    "date": "2026-11-29",
+    "title": "Designing a Reviews and Ratings System: Aggregates, Fair Ranking, and Abuse Resistance",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]
