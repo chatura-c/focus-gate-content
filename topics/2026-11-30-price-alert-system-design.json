@@ -1,0 +1,77 @@
+{
+  "id": "2026-11-30-price-alert-system-design",
+  "date": "2026-11-30",
+  "title": "Designing a Price Alert System: Threshold Indexes, Edge Triggers, and Reliable Notification",
+  "category": "system-design",
+  "lesson": "A price alert system lets users register conditions such as 'notify me when AAPL rises above 250' or 'tell me when this flight drops below 300', and sends a notification when a live price crosses the threshold. The two inputs have very different shapes: a large, slowly changing set of user alerts (millions of rows, each a symbol, a direction, and a threshold), and a fast stream of price updates (many ticks per second for popular symbols). The naive design, re-checking every alert for a symbol on every tick, does work proportional to the number of alerts per tick and collapses on popular symbols. The core idea is to invert the problem: index alerts by symbol and threshold so each tick only touches the alerts it actually triggers.\n\nFor each symbol, keep two sorted structures: 'above' alerts ordered by threshold and 'below' alerts ordered by threshold. When the price moves from an old value to a new value, the alerts that just fired are exactly those whose threshold lies in the crossed interval: if the price rose, the 'above' alerts with old < threshold <= new; if it fell, the 'below' alerts with new <= threshold < old. That is a range scan in a sorted set (for example a Redis sorted set or an in-memory balanced tree), costing time proportional to the log of the alert count plus the number of alerts that actually fire, not the total. Tracking the last processed price per symbol is what makes this work, and it also handles gaps: if the price jumps past several thresholds in one tick, all of them fall inside the crossed range.\n\nTrigger semantics matter for user experience. A level-triggered rule ('notify while price is above X') would fire on every tick and spam the user, so alerts are usually edge-triggered: they fire once when the price crosses the threshold, then are either deleted (one-shot) or disarmed until the price crosses back by some margin (re-arming with hysteresis), which prevents a price oscillating around the threshold from sending a stream of notifications. To scale out, the matching service is partitioned by symbol so each partition owns a symbol's alert index and its last-seen price, and the price feed is routed by symbol to the owning partition; a very hot symbol can be given a dedicated partition. New and cancelled alerts flow from the alert database into the in-memory index, and a partition can rebuild its index from the database after a restart.\n\nThe notification side is decoupled from matching. When an alert fires, the matcher atomically marks it as triggered in the database and publishes an event to a queue; separate workers deliver push, email, or SMS notifications with retries. Because a matcher crash or queue redelivery can process the same firing twice, each firing carries an idempotency key (such as alert id plus trigger sequence) so delivery workers and the state transition do not double-notify. The result is a pipeline where tick processing stays fast and bounded, delivery is at-least-once with deduplication, and a slow notification provider never backs up price matching.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Why is re-checking every alert for a symbol on every price tick a poor design?",
+      "options": [
+        "It produces incorrect results when prices fall",
+        "Work per tick grows with the total number of alerts, which collapses on popular symbols",
+        "It requires storing alerts in a relational database",
+        "It prevents alerts from being one-shot"
+      ],
+      "answer": 1,
+      "explanation": "Scanning all alerts per tick costs time proportional to the alert count rather than to the number of alerts that actually fire."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "When a stock's price rises from 100 to 105, the 'above' alerts that should fire are those whose threshold lies in the ____ interval between the old and new price.",
+      "answer": "crossed",
+      "acceptable": [
+        "crossed price"
+      ],
+      "explanation": "Only thresholds strictly above the old price and at or below the new price were crossed by this tick, which a sorted-set range scan finds directly."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "If a price jumps past three different 'above' thresholds in a single tick, a range scan from the last processed price to the new price will fire all three alerts.",
+      "answer": true,
+      "explanation": "All three thresholds fall inside the crossed range, so tracking the last processed price naturally handles gaps between ticks."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "A price oscillates rapidly around a user's threshold of 50. Which approach prevents a flood of notifications?",
+      "options": [
+        "Level-triggered alerts that fire on every tick above 50",
+        "Polling the price once per minute instead of streaming",
+        "Edge-triggered alerts that disarm after firing and re-arm only after the price moves back past a margin",
+        "Storing the alert in two separate sorted sets"
+      ],
+      "answer": 2,
+      "explanation": "Edge triggering with hysteresis fires once per genuine crossing instead of once per tick near the threshold."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "Order the steps when a price tick triggers an alert, earliest first.",
+      "items": [
+        "Delivery worker sends the push notification, deduplicating by idempotency key",
+        "Price tick is routed to the partition that owns the symbol",
+        "Matcher range-scans the symbol's sorted thresholds between the last and new price",
+        "Matcher marks the alert triggered and publishes a notification event to a queue"
+      ],
+      "answer": [
+        1,
+        2,
+        3,
+        0
+      ],
+      "explanation": "Routing by symbol comes first, then matching against the index, then the state change and event publish, and finally asynchronous delivery."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Sending notifications synchronously inside the price-matching loop is preferred, because it guarantees each alert is delivered exactly once.",
+      "answer": false,
+      "explanation": "Decoupling delivery through a queue keeps slow providers from stalling matching, and exactly-once is approximated with at-least-once delivery plus idempotency keys."
+    }
+  ]
+}

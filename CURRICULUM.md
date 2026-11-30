@@ -168,6 +168,7 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 155 | 2026-11-27 | Designing a Promo Code System: Redemption Limits, Atomic Claims, and Abuse Prevention | `2026-11-27-promo-code-system-design` |
 | 156 | 2026-11-28 | Designing Threaded Comments: Storing, Querying, and Paginating Nested Replies | `2026-11-28-threaded-comments-design` |
 | 157 | 2026-11-29 | Designing a Reviews and Ratings System: Aggregates, Fair Ranking, and Abuse Resistance | `2026-11-29-reviews-ratings-system-design` |
+| 158 | 2026-11-30 | Designing a Price Alert System: Threshold Indexes, Edge Triggers, and Reliable Notification | `2026-11-30-price-alert-system-design` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

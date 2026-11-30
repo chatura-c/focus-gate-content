@@ -1125,5 +1125,12 @@
     "title": "Designing a Reviews and Ratings System: Aggregates, Fair Ranking, and Abuse Resistance",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-11-30-price-alert-system-design",
+    "date": "2026-11-30",
+    "title": "Designing a Price Alert System: Threshold Indexes, Edge Triggers, and Reliable Notification",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]
