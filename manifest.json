@@ -1132,5 +1132,19 @@
     "title": "Designing a Price Alert System: Threshold Indexes, Edge Triggers, and Reliable Notification",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-01-rendezvous-hashing",
+    "date": "2026-12-01",
+    "title": "Rendezvous Hashing (Highest Random Weight)",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-01-distributed-snapshots-chandy-lamport",
+    "date": "2026-12-01",
+    "title": "Distributed Snapshots: The Chandy-Lamport Algorithm and Checkpoint Barriers",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

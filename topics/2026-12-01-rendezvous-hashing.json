@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-01-rendezvous-hashing",
+  "date": "2026-12-01",
+  "title": "Rendezvous Hashing (Highest Random Weight)",
+  "category": "system-design",
+  "lesson": "Rendezvous hashing, also called highest random weight (HRW) hashing, solves the same problem as consistent hashing: map each key to one of N servers so that when a server is added or removed, only a small fraction of keys move. The algorithm is strikingly simple. For a key k, compute a score hash(k, s) for every server s by hashing the key together with the server's identifier, then assign the key to the server with the highest score. Every client that knows the same server list and the same hash function independently computes the same winner, so no coordination or shared lookup table is needed.\n\nThe minimal-disruption property falls straight out of the definition. If a server is removed, only the keys for which it had the highest score need a new home, and each of those simply moves to its second-highest server; every other key's winner is unchanged because its top score did not involve the removed server. If a server is added, it takes a key only when its new score beats the current winner, which for a good hash happens for roughly 1/(N+1) of the keys, spread evenly across the existing servers. That even spread is a notable difference from a basic consistent-hashing ring, where a single position per server leads to uneven arc sizes and a leaving server dumps all its load onto one ring neighbour; rings need many virtual nodes per server to smooth this out, while rendezvous hashing is evenly balanced without them.\n\nThe tradeoff is lookup cost. A naive rendezvous lookup computes N hashes and takes the maximum, so it is O(N) per key, whereas a ring with a sorted array of positions is O(log V) via binary search over V virtual nodes. For tens or a few hundred servers the O(N) cost is negligible, which is why rendezvous hashing is popular for choosing cache nodes, shards, or backends in client libraries and load balancers. For very large N, a common approach is a hierarchy: hash first into a small number of groups, then run rendezvous within the chosen group, keeping each lookup to a bounded number of hash computations.\n\nTwo extensions make it especially practical. Replication is natural: instead of taking only the top server, sort the scores and take the top R servers as the key's replica set, and when one of them fails the next-ranked server steps in without disturbing the others. Weighted servers are handled by transforming the score, for example using -w / ln(h) where h is the hash mapped into the open interval (0, 1) and w is the server's weight, so a server with twice the weight wins about twice as many keys while preserving the minimal-movement property. Because every node independently agrees on the ranking as long as it has the same membership list, the main operational requirement is the same as for consistent hashing: keep the server list consistent across clients, usually via a service discovery or configuration system.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Under rendezvous hashing, which server is a key assigned to?",
+      "options": [
+        "The first server clockwise from the key's position on a hash ring",
+        "The server whose combined hash of (key, server) is the highest",
+        "Server number hash(key) mod N",
+        "Whichever server a central coordinator records in a lookup table"
+      ],
+      "answer": 1,
+      "explanation": "Each server gets a score from hashing the key together with the server's identity, and the highest score wins."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "When a server is removed under rendezvous hashing, its keys are redistributed across the remaining servers rather than all moving to a single neighbour.",
+      "answer": true,
+      "explanation": "Each orphaned key moves to its own second-highest scorer, which is effectively random per key, so the load spreads evenly."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "A naive rendezvous hashing lookup computes one hash per server, so its cost per key is O(____), where N is the number of servers.",
+      "answer": "N",
+      "acceptable": ["n"],
+      "explanation": "Every server must be scored to find the maximum, which is why very large clusters often add a hierarchy of groups."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "A system needs 3 replicas per key. How does rendezvous hashing naturally pick them?",
+      "options": [
+        "Hash the key three times with different seeds and use mod N each time",
+        "Take the top server and its two clockwise ring neighbours",
+        "Rank all servers by their score for the key and take the top 3",
+        "Ask a coordinator to assign three random servers"
+      ],
+      "answer": 2,
+      "explanation": "Sorting the per-server scores gives a stable preference list, and the top R entries form the replica set."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "Order the steps a client takes to route a key with rendezvous hashing, earliest first.",
+      "items": [
+        "Send the request to the server with the highest score",
+        "Obtain the current server membership list from service discovery",
+        "Compute hash(key, server) for every server in the list",
+        "Compare the scores and pick the maximum"
+      ],
+      "answer": [1, 2, 3, 0],
+      "explanation": "The client needs the membership list first, then scores each server, picks the winner, and finally routes the request."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Like a basic consistent-hashing ring, rendezvous hashing needs many virtual nodes per server to achieve an even key distribution.",
+      "answer": false,
+      "explanation": "With a good hash function, each server is equally likely to have the top score for a key, so balance comes without virtual nodes."
+    }
+  ]
+}

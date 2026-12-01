@@ -1,0 +1,69 @@
+{
+  "id": "2026-12-01-distributed-snapshots-chandy-lamport",
+  "date": "2026-12-01",
+  "title": "Distributed Snapshots: The Chandy-Lamport Algorithm and Checkpoint Barriers",
+  "category": "system-design",
+  "lesson": "Many distributed systems need a picture of the global state at a single logical moment: to checkpoint a stream-processing job so it can recover after a crash, to detect that a computation has terminated or deadlocked, or to count money in transit between bank processes. There is no global clock to say 'everyone record your state now', and naively asking each process to save its state independently produces an inconsistent cut. For example, process B might record having received a message that process A, which recorded its state earlier, never recorded sending. A consistent snapshot must be a cut where every message recorded as received was also recorded as sent, plus a record of messages that were in flight on channels at the time of the cut.\n\nThe Chandy-Lamport algorithm (1985) takes such a snapshot without pausing the system, assuming reliable FIFO channels between processes. Any process can initiate: it records its own local state and then sends a special marker message on every outgoing channel before sending anything else. When a process receives a marker for the first time, it records its own state, records the channel the marker arrived on as empty, and sends markers on all of its outgoing channels. After recording its state, a process records every application message arriving on each other incoming channel until a marker arrives on that channel; those messages are that channel's in-flight state. Once a marker has arrived on every incoming channel at every process, the collected local states and channel states form a consistent global snapshot.\n\nThe FIFO assumption is what makes the marker work as a dividing line. Because the marker is sent immediately after the sender records its state, everything before it on the channel was sent before the snapshot and everything after it was sent after. A message is therefore counted either in the receiver's recorded state or in the channel's recorded state, never both and never neither. The resulting snapshot may not match any instant that actually occurred in real time, but it is a state the system could have passed through, which is all that recovery and property detection such as termination or deadlock require.\n\nModern stream processors apply the same idea. Apache Flink's checkpointing injects barriers into the data streams at the sources; barriers flow downstream with the records, and when an operator has received the barrier on all of its inputs it snapshots its state and forwards the barrier. With aligned checkpoints, an operator with several inputs buffers records arriving on inputs whose barrier has already arrived until the barrier arrives on the rest, so its snapshot reflects exactly the records before the barrier, which is what enables exactly-once state semantics on recovery. Since the sources are replayable logs such as Kafka partitions, recording the source offsets in the checkpoint means a failed job can restore every operator's state and resume reading from exactly those offsets.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Which condition makes a distributed snapshot inconsistent?",
+      "options": [
+        "The snapshot was taken while messages were still in flight",
+        "A process recorded receiving a message that the sender's recorded state never sent",
+        "Different processes recorded their state at different wall-clock times",
+        "The snapshot was initiated by a process other than the leader"
+      ],
+      "answer": 1,
+      "explanation": "A consistent cut can contain in-flight messages and different recording times, but it must never show a receive without its matching send."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "The Chandy-Lamport algorithm requires all processes to stop sending application messages while the snapshot is being taken.",
+      "answer": false,
+      "explanation": "The algorithm runs concurrently with normal traffic, using markers to separate pre-snapshot messages from post-snapshot ones."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "Chandy-Lamport assumes channels are reliable and deliver messages in ____ order, so a marker cleanly separates messages sent before and after the snapshot.",
+      "answer": "FIFO",
+      "acceptable": ["first-in first-out", "first in first out", "fifo order"],
+      "explanation": "If messages could overtake the marker, a post-snapshot message might be counted as pre-snapshot, breaking consistency."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order what a process does in Chandy-Lamport when it receives its first marker, earliest first.",
+      "items": [
+        "Stop recording a channel's in-flight messages once a marker arrives on that channel",
+        "Record its own local state",
+        "Send a marker on every outgoing channel before any further application messages"
+      ],
+      "answer": [1, 2, 0],
+      "explanation": "The process saves its state, immediately propagates markers, and keeps capturing in-flight messages on each other incoming channel until that channel's marker shows up."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "In Flink-style aligned checkpointing, what does an operator with two inputs do after the barrier arrives on input A but not yet on input B?",
+      "options": [
+        "Immediately snapshots its state and forwards the barrier",
+        "Drops records from input A until the checkpoint completes",
+        "Buffers further records from input A while continuing to process input B until B's barrier arrives",
+        "Aborts the checkpoint and asks the sources to restart it"
+      ],
+      "answer": 2,
+      "explanation": "Alignment keeps post-barrier records out of the snapshot, so the state reflects exactly the records before the barrier on every input."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Recording Kafka source offsets as part of a checkpoint lets a recovered stream job resume reading exactly where the restored operator state left off.",
+      "answer": true,
+      "explanation": "Restoring operator state together with the matching replayable source offsets avoids both losing and double-applying records."
+    }
+  ]
+}
