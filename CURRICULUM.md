@@ -171,6 +171,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 158 | 2026-11-30 | Designing a Price Alert System: Threshold Indexes, Edge Triggers, and Reliable Notification | `2026-11-30-price-alert-system-design` |
 | 159 | 2026-12-01 | Rendezvous Hashing (Highest Random Weight) | `2026-12-01-rendezvous-hashing` |
 | 160 | 2026-12-01 | Distributed Snapshots: The Chandy-Lamport Algorithm and Checkpoint Barriers | `2026-12-01-distributed-snapshots-chandy-lamport` |
+| 161 | 2026-12-02 | Linearizability vs Serializability (and Strict Serializability) | `2026-12-02-linearizability-vs-serializability` |
+| 162 | 2026-12-02 | LSM Compaction Strategies: Size-Tiered vs Leveled and the Amplification Tradeoff | `2026-12-02-lsm-compaction-strategies` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

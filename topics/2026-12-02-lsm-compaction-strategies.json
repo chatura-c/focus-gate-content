@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-02-lsm-compaction-strategies",
+  "date": "2026-12-02",
+  "title": "LSM Compaction Strategies: Size-Tiered vs Leveled and the Amplification Tradeoff",
+  "category": "system-design",
+  "lesson": "A log-structured merge tree buffers writes in an in-memory memtable and periodically flushes it to disk as an immutable sorted file, often called an SSTable. Because files are never updated in place, the same key can end up in many files with different versions, and deletes are written as tombstone markers rather than removing anything. Compaction is the background process that merges these files, keeping only the newest version of each key and eventually discarding tombstones and the data they shadow. How a store decides which files to merge and when is its compaction strategy, and that choice largely determines its performance profile.\n\nThe tradeoff is usually described with three kinds of amplification. Write amplification is how many bytes are written to disk for each byte the application writes, because data gets rewritten every time it is compacted. Read amplification is how many files or disk reads a lookup may need, since a key could live in any file that has not yet been merged. Space amplification is how much more disk is used than the live data needs, because obsolete versions and tombstones linger until compaction removes them. Research on the RUM conjecture argues you cannot minimize read, update, and memory or space overhead all at once, and compaction strategies are essentially different points on that curve.\n\nSize-tiered compaction, long the default in Cassandra, waits until there are several SSTables of roughly similar size and merges them into one larger file, so files grow in tiers. Each byte is rewritten relatively few times, giving low write amplification and good ingest throughput. The cost is that a key can sit in many overlapping files, raising read amplification, and that obsolete data survives until its tier is merged; merging the largest tier can also temporarily need about as much free space as the data being merged. Leveled compaction, the default in LevelDB and RocksDB, organizes files into levels where each level beyond the first is a single sorted run of non-overlapping files, and each level is typically about ten times larger than the one above. When a level grows too big, a file is merged into the overlapping files of the next level. A point lookup then checks at most one file per level, and space amplification stays low, but each byte may be rewritten many times as it moves down the levels, so write amplification is much higher.\n\nWorkload should drive the choice. Write-heavy ingestion with few reads leans toward size-tiered; read-heavy or update-heavy workloads where disk space and lookup latency matter lean toward leveled. Time-series data with expiring rows suits time-window compaction, which groups SSTables by the time range they cover so a whole file can simply be dropped once everything in it has expired, instead of being rewritten. Whatever the strategy, compaction must keep up with incoming writes: if it falls behind, files pile up, reads slow down, and engines such as RocksDB deliberately slow or stall incoming writes until compaction catches up, which shows up to clients as sudden latency spikes.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Compared with size-tiered compaction, what is the main cost of leveled compaction?",
+      "options": [
+        "Higher read amplification for point lookups",
+        "Higher space amplification from obsolete versions",
+        "Higher write amplification from rewriting data at each level",
+        "It cannot remove tombstones"
+      ],
+      "answer": 2,
+      "explanation": "Leveled compaction keeps reads and space tight by repeatedly rewriting data as it moves down levels, which multiplies bytes written."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "In leveled compaction, files within a single level below the first level have non-overlapping key ranges, so a point lookup reads at most one file from each of those levels.",
+      "answer": true,
+      "explanation": "Each such level is one sorted run split into non-overlapping files, which bounds read amplification per level."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "The number of bytes physically written to disk per byte written by the application is called write ____.",
+      "answer": "amplification",
+      "acceptable": ["amp"],
+      "explanation": "Every compaction pass rewrites data, so physical writes exceed logical writes by the write amplification factor."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "A service stores sensor readings that all expire after 30 days and are rarely updated. Which compaction strategy fits best?",
+      "options": [
+        "Leveled compaction, to minimize read amplification",
+        "Time-window compaction, so whole files can be dropped once their time range expires",
+        "No compaction at all, since data expires anyway",
+        "Size-tiered compaction with a very large tier size"
+      ],
+      "answer": 1,
+      "explanation": "Grouping files by time window lets the engine delete entire expired files instead of rewriting them to purge old rows."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "Order the life of a write in an LSM-tree store, earliest first.",
+      "items": [
+        "Compaction merges the file with others, keeping only the newest version of each key",
+        "The write is appended to the write-ahead log and inserted into the memtable",
+        "The full memtable is flushed to disk as an immutable sorted file",
+        "The memtable fills up and is frozen for flushing"
+      ],
+      "answer": [1, 3, 2, 0],
+      "explanation": "Writes land in the WAL and memtable, the memtable is frozen and flushed as an SSTable, and compaction later merges that file."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "If compaction cannot keep up with the incoming write rate, an LSM store's reads typically get faster because fewer files are being rewritten.",
+      "answer": false,
+      "explanation": "Unmerged files accumulate, so lookups check more files and slow down, and engines like RocksDB may stall writes to let compaction catch up."
+    }
+  ]
+}

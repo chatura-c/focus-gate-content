@@ -1146,5 +1146,19 @@
     "title": "Distributed Snapshots: The Chandy-Lamport Algorithm and Checkpoint Barriers",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-02-linearizability-vs-serializability",
+    "date": "2026-12-02",
+    "title": "Linearizability vs Serializability (and Strict Serializability)",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-02-lsm-compaction-strategies",
+    "date": "2026-12-02",
+    "title": "LSM Compaction Strategies: Size-Tiered vs Leveled and the Amplification Tradeoff",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]
