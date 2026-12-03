@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-03-hybrid-logical-clocks",
+  "date": "2026-12-03",
+  "title": "Hybrid Logical Clocks (HLC)",
+  "category": "system-design",
+  "lesson": "Distributed systems have two imperfect ways to timestamp events. Physical (wall) clocks are close to human time, so you can ask \"what did the data look like at 10:05?\", but they drift and are only loosely synchronized by NTP, so two machines can disagree by milliseconds or more and a cause can end up with a later timestamp than its effect. Logical clocks such as Lamport clocks fix that: every event gets a counter that is guaranteed to be larger than the counters of everything that causally happened before it. But a Lamport counter has no relationship to real time, so it cannot answer \"as of 10:05\" queries or tell you how old a value is.\n\nA Hybrid Logical Clock (HLC), introduced by Kulkarni and colleagues in 2014, combines the two. Each timestamp is a pair (l, c). The l part tracks the largest physical time the node has seen, either from its own clock or from any message it received. The c part is a small logical counter that breaks ties when l does not advance. On a local event or send, a node sets l to the maximum of its old l and its current physical clock; if l did not change, it increments c, otherwise it resets c to 0. On receiving a message, it sets l to the maximum of its old l, the message's l, and its physical clock, and sets c so the result is strictly greater than both its own previous timestamp and the message's timestamp. Timestamps are compared lexicographically: first by l, then by c.\n\nThis gives two useful properties at once. First, causality is respected like a Lamport clock: if event e happened before event f, then HLC(e) < HLC(f). (The converse is not guaranteed, as with any scalar clock; two concurrent events still get some order, and you need vector clocks to detect concurrency.) Second, l never drifts far from real time: it stays within the maximum clock skew between nodes of the true physical time, so HLC timestamps can be used for snapshot reads \"as of\" a time, TTLs, and debugging. Because the counter only grows while l is stuck, it stays small, and the whole timestamp can be packed into 64 bits, the same size as an ordinary Unix timestamp, which makes it a drop-in replacement in existing storage formats.\n\nHLCs are used in production databases such as CockroachDB and YugabyteDB to order transactions for multi-version concurrency control without specialized hardware like Spanner's atomic clocks and GPS. The catch is that HLC alone does not make a system linearizable: because clocks can still be skewed, a read might be assigned a timestamp slightly behind a write that already committed elsewhere. CockroachDB handles this with a configured maximum clock offset and an uncertainty interval: if a read sees a value whose timestamp falls inside its uncertainty window, it cannot tell whether that write happened before it, so it restarts at a higher timestamp. Nodes whose clocks drift beyond the configured bound are expected to shut themselves down, since the correctness argument depends on it.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "What does a Hybrid Logical Clock provide that a plain Lamport clock does not?",
+      "options": [
+        "The ability to detect whether two events were concurrent",
+        "Timestamps that stay close to real physical time while still respecting causality",
+        "Perfectly synchronized clocks across all nodes",
+        "Linearizable reads without any extra coordination"
+      ],
+      "answer": 1,
+      "explanation": "HLC keeps the Lamport guarantee that causes order before effects, while its l component stays within the clock-skew bound of physical time, so timestamps are meaningful as wall-clock times."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "If HLC(e) < HLC(f), you can conclude that event e causally happened before event f.",
+      "answer": false,
+      "explanation": "Like any scalar clock, HLC only guarantees the forward direction (happened-before implies smaller timestamp); concurrent events still get an arbitrary order, so detecting concurrency needs vector clocks."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "An HLC timestamp is a pair (l, c), where l tracks the largest physical time seen and c is a logical ____ that breaks ties when l does not advance.",
+      "answer": "counter",
+      "acceptable": ["logical counter", "count"],
+      "explanation": "The counter c increments only when the physical component cannot move forward, which keeps timestamps strictly increasing while staying small."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order the steps a node takes when it receives a message carrying an HLC timestamp.",
+      "items": [
+        "Use the new (l, c) as the timestamp of the receive event",
+        "Read the local physical clock",
+        "Set c so the result is strictly greater than both the old local timestamp and the message timestamp",
+        "Set l to the maximum of the old l, the message's l, and the physical clock"
+      ],
+      "answer": [1, 3, 2, 0],
+      "explanation": "The node samples its physical clock, takes the max of the three l candidates, then picks c to guarantee the new timestamp exceeds both inputs, and stamps the event with it."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "In CockroachDB, a read encounters a value whose HLC timestamp is slightly above the read's timestamp but within the configured maximum clock offset. What happens?",
+      "options": [
+        "The value is ignored because it is in the future",
+        "The value is returned and the read timestamp is left unchanged",
+        "The read is restarted at a higher timestamp because it cannot tell whether the write happened first",
+        "The node shuts down because its clock is broken"
+      ],
+      "answer": 2,
+      "explanation": "Inside the uncertainty interval the write may actually have committed before the read in real time, so the safe choice is to bump the read timestamp and retry."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "A practical advantage of HLC is that a timestamp can fit in 64 bits, so it can replace an ordinary Unix-style timestamp in existing formats.",
+      "answer": true,
+      "explanation": "Because l is physical time and c stays small, both fit in a single 64-bit value, unlike vector clocks whose size grows with the number of nodes."
+    }
+  ]
+}

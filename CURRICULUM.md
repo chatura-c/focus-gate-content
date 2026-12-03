@@ -173,6 +173,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 160 | 2026-12-01 | Distributed Snapshots: The Chandy-Lamport Algorithm and Checkpoint Barriers | `2026-12-01-distributed-snapshots-chandy-lamport` |
 | 161 | 2026-12-02 | Linearizability vs Serializability (and Strict Serializability) | `2026-12-02-linearizability-vs-serializability` |
 | 162 | 2026-12-02 | LSM Compaction Strategies: Size-Tiered vs Leveled and the Amplification Tradeoff | `2026-12-02-lsm-compaction-strategies` |
+| 163 | 2026-12-03 | Hybrid Logical Clocks (HLC) | `2026-12-03-hybrid-logical-clocks` |
+| 164 | 2026-12-03 | Cuckoo Filters: Approximate Membership with Deletes | `2026-12-03-cuckoo-filters` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

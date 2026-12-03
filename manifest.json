@@ -1160,5 +1160,19 @@
     "title": "LSM Compaction Strategies: Size-Tiered vs Leveled and the Amplification Tradeoff",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-03-hybrid-logical-clocks",
+    "date": "2026-12-03",
+    "title": "Hybrid Logical Clocks (HLC)",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-03-cuckoo-filters",
+    "date": "2026-12-03",
+    "title": "Cuckoo Filters: Approximate Membership with Deletes",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

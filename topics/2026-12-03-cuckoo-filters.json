@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-03-cuckoo-filters",
+  "date": "2026-12-03",
+  "title": "Cuckoo Filters: Approximate Membership with Deletes",
+  "category": "system-design",
+  "lesson": "A Bloom filter answers \"have I possibly seen this item?\" using a bit array and several hash functions, with no false negatives and a tunable false-positive rate. Its big limitation is deletion: many items share the same bits, so clearing bits for one item can make others disappear. Counting Bloom filters work around this by replacing each bit with a small counter, but that multiplies memory several times over. Cuckoo filters, introduced by Fan, Andersen, Kaminsky, and Mitzenmacher in 2014, are an alternative approximate-membership structure that supports deletion directly and is often more space-efficient than a Bloom filter at low false-positive rates.\n\nA cuckoo filter is a table of buckets, each holding a few slots (commonly 4). Instead of storing the item itself, it stores a short fingerprint, a few bits derived from hashing the item. Each item has exactly two candidate buckets. The first is i1 = hash(item); the second is i2 = i1 XOR hash(fingerprint). This trick, called partial-key cuckoo hashing, means the alternate bucket can be computed from the current bucket and the fingerprint alone, without the original item. That matters on insertion: if both candidate buckets are full, the filter evicts an existing fingerprint from one of them and moves it to that fingerprint's other bucket, possibly evicting another, like a cuckoo chick pushing eggs out of a nest. After a bounded number of kicks, if no empty slot is found, the insert fails and the filter is considered full.\n\nLookups check only the two candidate buckets for a matching fingerprint, so they touch at most two memory locations regardless of the false-positive target, compared with k separate bit probes for a Bloom filter. Deletion just removes one matching copy of the fingerprint from either bucket. False positives happen when a different item with the same fingerprint lands in one of the same two buckets; longer fingerprints make that rarer. With 4-slot buckets, cuckoo filters can typically be filled to around 95% occupancy before inserts start failing.\n\nThe tradeoffs are worth knowing. You must only delete items you actually inserted: deleting a never-inserted item that happens to share a fingerprint and bucket will remove someone else's entry and create a false negative. Inserting the same item many times stores duplicate fingerprints, and since each item has only two buckets with a few slots, heavy duplicates can fill them up. Unlike a Bloom filter, which degrades gradually as it fills (its false-positive rate just rises), a cuckoo filter has a hard capacity and inserts can fail, so you size it up front or rebuild it larger. Cuckoo filters fit well for caches, deduplication sets, and blocklists where items come and go; a Bloom filter remains simpler when the set only grows.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "What is the main capability a cuckoo filter adds over a standard Bloom filter?",
+      "options": [
+        "Zero false positives",
+        "Efficient deletion of items",
+        "Storing the full original keys",
+        "Unlimited capacity that never rejects inserts"
+      ],
+      "answer": 1,
+      "explanation": "Because each item is represented by a fingerprint in one of two buckets, removing it is just deleting that fingerprint, which a standard Bloom filter's shared bits cannot support."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "Instead of storing items themselves, a cuckoo filter stores a short ____ of each item in one of two candidate buckets.",
+      "answer": "fingerprint",
+      "acceptable": ["fingerprints", "hash fingerprint"],
+      "explanation": "Fingerprints are a few bits of a hash, which keeps the structure compact while still letting lookups and deletes match entries."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "In partial-key cuckoo hashing, an item's alternate bucket can be computed from its current bucket index and its fingerprint, without knowing the original item.",
+      "answer": true,
+      "explanation": "The alternate bucket is the current index XOR hash(fingerprint), which is what lets the filter relocate entries during evictions even though only fingerprints are stored."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order the steps of inserting an item when both of its candidate buckets are already full.",
+      "items": [
+        "Compute the evicted fingerprint's alternate bucket and try to place it there",
+        "Compute the item's fingerprint and its two candidate buckets",
+        "Repeat evictions until an empty slot is found or the kick limit is reached",
+        "Pick an existing fingerprint in one candidate bucket, swap the new fingerprint in, and evict the old one"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "The filter first finds both buckets, displaces a resident fingerprint when they are full, relocates that victim to its other bucket, and keeps going up to a bounded number of kicks."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "A service deletes an item from a cuckoo filter that was never inserted. What can go wrong?",
+      "options": [
+        "Nothing; deletes of unknown items are always no-ops",
+        "The filter's capacity permanently shrinks",
+        "It may remove another item's matching fingerprint, causing a false negative for that item",
+        "Every subsequent lookup returns a false positive"
+      ],
+      "answer": 2,
+      "explanation": "Different items can share a fingerprint and bucket, so a bogus delete can remove someone else's entry and make the filter wrongly report it absent."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Like a Bloom filter, a cuckoo filter never rejects an insert; it only gets a higher false-positive rate as it fills.",
+      "answer": false,
+      "explanation": "A cuckoo filter has a hard capacity: once evictions exceed the kick limit the insert fails, whereas a Bloom filter always accepts inserts and just degrades in accuracy."
+    }
+  ]
+}
