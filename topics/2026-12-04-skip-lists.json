@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-04-skip-lists",
+  "date": "2026-12-04",
+  "title": "Skip Lists: Probabilistic Ordered Indexes",
+  "category": "system-design",
+  "lesson": "Many storage systems need an in-memory structure that keeps keys sorted, supports fast inserts and lookups, and allows cheap range scans. Balanced trees (red-black, AVL) do this, but their rebalancing rotations are fiddly to implement and especially hard to make concurrent. The skip list, introduced by William Pugh in 1990, achieves the same expected O(log n) search, insert, and delete using randomness instead of rebalancing.\n\nA skip list starts as an ordinary sorted linked list at level 0, which contains every element. On top of that sit additional \"express lane\" lists: level 1 contains a subset of the elements, level 2 a smaller subset, and so on. When an element is inserted, its height is chosen by flipping a coin: with probability p (commonly 1/2 or 1/4) it is promoted to the next level, and it keeps going up until a flip fails. So with p = 1/2 about half of the nodes appear at level 1, a quarter at level 2, and so on, giving roughly log n levels in expectation.\n\nTo search, you start at the top level of the head node and move right as long as the next key is less than the target; when the next key would overshoot, you drop down one level and continue. Each level roughly halves the remaining distance (for p = 1/2), so the expected cost is O(log n). Insertion performs the same search while remembering the last node visited on each level, then splices the new node in at every level up to its randomly chosen height. Deletion unlinks the node from each level it appears in. No global restructuring is ever required, which is why concurrent and lock-free skip lists are far simpler than concurrent balanced trees. Range scans are natural: find the start key, then walk forward along level 0.\n\nThe guarantees are probabilistic, not worst-case: an unlucky sequence of coin flips could produce a poorly shaped list, but the probability of significantly worse than logarithmic behavior is vanishingly small, and it depends on the random flips rather than on the input order, so an adversary feeding sorted keys cannot degrade it. Expected space is O(n); with p = 1/2 nodes average two forward pointers, and lower p trades slightly longer searches for less memory. Skip lists show up throughout real systems: Redis sorted sets combine a skip list (for ordered range and rank queries) with a hash table (for O(1) member lookup), LevelDB and RocksDB use a skip list as their default memtable before flushing to sorted on-disk files, and Java ships ConcurrentSkipListMap as its concurrent sorted map.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "How does a skip list decide how many levels a newly inserted node appears in?",
+      "options": [
+        "It rebalances the whole structure so every level has exactly half the nodes of the one below",
+        "It uses repeated random coin flips, promoting the node one level per success",
+        "It uses the key's hash modulo the maximum height",
+        "It always inserts at level 0 and lets a background job promote popular keys"
+      ],
+      "answer": 1,
+      "explanation": "Node height is chosen randomly with promotion probability p per level, which yields the expected geometric distribution of heights without any rebalancing."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Inserting keys into a skip list in already-sorted order degrades it to O(n) search, just like inserting sorted keys into an unbalanced binary search tree.",
+      "answer": false,
+      "explanation": "A skip list's shape depends on its random coin flips, not on the order keys arrive in, so sorted input does not hurt its expected O(log n) performance."
+    },
+    {
+      "id": "q3",
+      "type": "ordering",
+      "prompt": "Order the steps of searching for a key in a skip list.",
+      "items": [
+        "Drop down one level when the next key would overshoot the target",
+        "Start at the highest level of the head node",
+        "Arrive at level 0 and check whether the next node holds the target key",
+        "Move right while the next node's key is less than the target"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "Search begins at the top-left, moves right until it would overshoot, drops a level, and repeats until level 0 resolves whether the key exists."
+    },
+    {
+      "id": "q4",
+      "type": "fill_blank",
+      "prompt": "Redis sorted sets pair a skip list with a ____ so that looking up a member's score is O(1) while ordered range queries use the skip list.",
+      "answer": "hash table",
+      "acceptable": ["hashtable", "hash map", "hashmap", "dict", "dictionary"],
+      "explanation": "The hash table maps member to score for constant-time lookups, while the skip list keeps members ordered for range and rank operations."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "Why are skip lists a popular choice for concurrent in-memory sorted maps and LSM-tree memtables?",
+      "options": [
+        "They guarantee worst-case O(1) inserts",
+        "They store keys contiguously, so they never need pointers",
+        "Inserts and deletes only splice local pointers with no global rebalancing, which makes concurrent versions much simpler",
+        "They automatically persist to disk without a write-ahead log"
+      ],
+      "answer": 2,
+      "explanation": "Because updates touch only neighboring pointers on each level rather than rotating subtrees, lock-free and fine-grained concurrent skip lists are far easier to build than concurrent balanced trees."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Lowering the promotion probability p (e.g. from 1/2 to 1/4) reduces the average number of forward pointers per node, at the cost of somewhat longer searches.",
+      "answer": true,
+      "explanation": "With smaller p fewer nodes reach higher levels, saving pointer memory, but each level skips less ground so searches take a few more steps on average."
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-04-erasure-coding-vs-replication",
+  "date": "2026-12-04",
+  "title": "Erasure Coding vs Replication for Durable Storage",
+  "category": "system-design",
+  "lesson": "The simplest way to make stored data survive disk or node failures is replication: keep three full copies on different machines and you can lose any two without losing data. The price is a 3x storage overhead, which is painful when you are storing petabytes or exabytes of mostly cold data. Erasure coding offers the same or better fault tolerance with far less extra storage, at the cost of more computation and more expensive recovery.\n\nThe most widely used family is Reed-Solomon coding. A block of data is split into k data fragments, and m additional parity fragments are computed from them, giving k + m fragments that are spread across different disks, nodes, or racks. The key property is that any k of the k + m fragments are enough to reconstruct the original data, so the scheme tolerates the loss of any m fragments. For example, RS(6,3) stores 9 fragments for 6 fragments' worth of data, a 1.5x overhead, and survives any 3 losses, which is more tolerance than 3x replication at half the storage. Wider codes such as RS(10,4) push overhead down to 1.4x. HDFS supports erasure-coding policies like RS-6-3, and large object stores and cloud storage systems use erasure coding extensively for bulk data.\n\nThe tradeoffs show up on reads and repairs. With replication, reading means fetching one copy from one machine, and repairing a lost copy means copying one replica. With erasure coding, a healthy read may need to gather several fragments from different nodes, and if a fragment is missing the read becomes a degraded read that must fetch k other fragments and decode. Repairing a single lost fragment likewise requires reading k fragments across the network, so rebuilds consume much more disk and network bandwidth than re-copying a replica. Encoding and decoding also cost CPU, and small objects suffer because splitting a tiny object into many fragments multiplies per-fragment metadata and I/O.\n\nBecause of this, many systems use both. Hot, small, or latency-sensitive data stays replicated, while larger or colder data is erasure coded, often converted in the background once it stops changing. Placement matters too: fragments must sit in separate failure domains (different disks, nodes, racks, or even zones) or a single rack failure could take out more than m fragments at once. To cut repair cost, some systems use Local Reconstruction Codes (as in Microsoft Azure Storage), which add extra local parity over small groups of fragments so the common case of one lost fragment can be repaired by reading only a few fragments instead of k.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "With an RS(6,3) Reed-Solomon code, data is stored as 9 fragments. How many fragments must survive to reconstruct the data?",
+      "options": [
+        "Any 3",
+        "Any 6",
+        "All 9",
+        "The 6 data fragments specifically; parity alone cannot help"
+      ],
+      "answer": 1,
+      "explanation": "Reed-Solomon guarantees that any k of the k + m fragments (here any 6 of 9), whether data or parity, can reconstruct the original."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "An RS(10,4) code stores 14 fragments for 10 fragments' worth of data, so its storage overhead is ____x.",
+      "answer": "1.4",
+      "acceptable": ["1.4x", "140%"],
+      "explanation": "Overhead is (k + m) / k = 14 / 10 = 1.4, compared with 3x for triple replication."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "Repairing a single lost fragment in an erasure-coded stripe is typically cheaper in network bandwidth than re-copying a lost replica under 3x replication.",
+      "answer": false,
+      "explanation": "Rebuilding one erasure-coded fragment requires reading k surviving fragments from other nodes, whereas replication just copies one existing replica, so EC repair is usually much more expensive."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "Which data is the best fit for erasure coding rather than replication?",
+      "options": [
+        "A small, frequently updated user session record",
+        "A hot key read thousands of times per second with tight latency targets",
+        "Large, rarely modified archival objects such as old video files",
+        "A database's write-ahead log being appended to every millisecond"
+      ],
+      "answer": 2,
+      "explanation": "Large, cold, immutable data benefits most from EC's storage savings while rarely paying its extra read, encode, and repair costs."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "Order these steps for serving a degraded read from an erasure-coded object, earliest first.",
+      "items": [
+        "Decode the missing fragment's data from the fragments fetched",
+        "Fetch k surviving fragments from other nodes",
+        "Detect that a needed fragment's node is unavailable",
+        "Return the reconstructed data to the client"
+      ],
+      "answer": [2, 1, 0, 3],
+      "explanation": "The read first notices a fragment is missing, gathers k surviving fragments, decodes the lost data, and only then responds to the client."
+    },
+    {
+      "id": "q6",
+      "type": "mcq",
+      "prompt": "What problem do Local Reconstruction Codes (LRC) mainly address?",
+      "options": [
+        "They eliminate the need for any parity fragments",
+        "They reduce how many fragments must be read to repair a single lost fragment",
+        "They make erasure-coded data mutable in place",
+        "They allow all fragments to live safely on the same rack"
+      ],
+      "answer": 1,
+      "explanation": "LRC adds local parity over small groups so the common single-failure repair reads only a few fragments instead of all k."
+    }
+  ]
+}

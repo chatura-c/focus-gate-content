@@ -1174,5 +1174,19 @@
     "title": "Cuckoo Filters: Approximate Membership with Deletes",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-04-skip-lists",
+    "date": "2026-12-04",
+    "title": "Skip Lists: Probabilistic Ordered Indexes",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-04-erasure-coding-vs-replication",
+    "date": "2026-12-04",
+    "title": "Erasure Coding vs Replication for Durable Storage",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]
