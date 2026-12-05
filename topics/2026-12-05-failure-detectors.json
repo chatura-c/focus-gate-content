@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-05-failure-detectors",
+  "date": "2026-12-05",
+  "title": "Failure Detectors: Heartbeats, Timeouts, and Phi Accrual",
+  "category": "system-design",
+  "lesson": "Almost every distributed system needs to answer \"is that node dead?\" to trigger leader election, failover, or rebalancing. The basic tool is the heartbeat: each node periodically sends a small message (or responds to a ping), and a monitor declares the node failed if nothing arrives within a timeout. The fundamental problem is that in an asynchronous network a crashed node and a slow node look identical from the outside; a missing heartbeat might mean a crash, a long garbage-collection pause, an overloaded CPU, or a congested link. So every failure detector is really making a guess, and its timeout trades detection speed against false positives.\n\nChandra and Toueg formalized this with two properties. Completeness means every crashed node is eventually suspected by correct nodes; accuracy means correct nodes are not wrongly suspected. A short timeout detects crashes quickly but produces false suspicions whenever latency spikes, which can trigger needless failovers that themselves add load and cause more spikes. A long timeout is accurate but leaves the system waiting on a dead node, hurting availability. Because a detector can be wrong, systems that act on suspicion must tolerate mistakes: a node wrongly declared dead may still be running and still believe it is the leader, which is why failover is paired with fencing tokens or epochs so that a stale leader's writes are rejected.\n\nThe phi accrual failure detector (Hayashibara et al., 2004) replaces the binary up/down output with a continuous suspicion level. The monitor keeps a sliding window of recent heartbeat inter-arrival times and models their distribution. When a heartbeat is late, it computes phi = -log10(P), where P is the probability, under that distribution, that a heartbeat would arrive even later than the time already elapsed. Phi = 1 corresponds roughly to a 10% chance the suspicion is a mistake, phi = 2 to about 1%, phi = 3 to about 0.1%. Applications choose a threshold to act on (Cassandra's default phi_convict_threshold is 8), and because the distribution is learned from observed history, the detector automatically becomes more patient on a jittery network and quicker on a stable one, without hand-tuning a fixed timeout.\n\nAt cluster scale, how heartbeats are exchanged matters too. All-to-all heartbeating costs O(n^2) messages, and a central monitor is a bottleneck and single point of failure. SWIM-style protocols have each node probe one random peer per period and, if it doesn't answer, ask a few other members to probe it indirectly before suspecting it, which filters out failures of a single network path; suspicions and confirmations are then spread by gossip. Production systems also commonly add a suspicion phase, during which a suspected node can refute the claim, before declaring it dead. The overall lesson is that failure detection is probabilistic, its parameters are a tradeoff between speed and accuracy, and correctness must not depend on the detector never being wrong.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "What is the core reason a heartbeat-based failure detector can never be perfectly accurate in an asynchronous network?",
+      "options": [
+        "Heartbeat messages are too small to carry a checksum",
+        "A crashed node and a slow or partitioned node look identical from the outside",
+        "Clocks on different machines always tick at different rates",
+        "Heartbeats can only be sent over UDP"
+      ],
+      "answer": 1,
+      "explanation": "With no bound on message delay, a missing heartbeat could equally mean a crash, a GC pause, or network congestion, so the detector can only guess."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Shortening a failure detector's timeout improves both detection speed and accuracy.",
+      "answer": false,
+      "explanation": "A shorter timeout detects real crashes faster but wrongly suspects more healthy nodes during latency spikes, so speed comes at the cost of accuracy."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "The failure-detector property that every crashed node is eventually suspected by correct nodes is called ____.",
+      "answer": "completeness",
+      "acceptable": ["strong completeness", "weak completeness"],
+      "explanation": "Completeness is about eventually catching real crashes, while accuracy is about not falsely suspecting correct nodes."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "In a phi accrual detector, roughly what does a phi value of 3 mean?",
+      "options": [
+        "The node has missed exactly three heartbeats",
+        "There is about a 0.1% chance that suspecting the node is a mistake",
+        "The node is three times slower than average",
+        "Three peers have independently confirmed the node is down"
+      ],
+      "answer": 1,
+      "explanation": "Phi is -log10 of the probability a heartbeat would still arrive this late, so phi = 3 means about a 1-in-1000 chance the suspicion is wrong."
+    },
+    {
+      "id": "q5",
+      "type": "true_false",
+      "prompt": "Because a node wrongly declared dead may still be running, failover should be paired with fencing tokens or epochs so a stale leader's writes are rejected.",
+      "answer": true,
+      "explanation": "Failure detectors make mistakes, so safety must come from mechanisms like fencing that neutralize a falsely suspected but still-active node."
+    },
+    {
+      "id": "q6",
+      "type": "ordering",
+      "prompt": "Order the steps a SWIM-style detector takes before a node is declared dead.",
+      "items": [
+        "The node is marked suspect, and the suspicion is gossiped to the cluster",
+        "A member pings a randomly chosen peer and gets no reply",
+        "If the suspect doesn't refute the claim within the suspicion period, it is declared dead",
+        "The member asks a few other members to probe the peer indirectly, and none succeed"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "A direct probe failure triggers indirect probes to rule out a bad network path, then a refutable suspicion phase, and only then a confirmed failure."
+    }
+  ]
+}

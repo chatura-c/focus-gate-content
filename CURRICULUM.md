@@ -177,6 +177,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 164 | 2026-12-03 | Cuckoo Filters: Approximate Membership with Deletes | `2026-12-03-cuckoo-filters` |
 | 165 | 2026-12-04 | Skip Lists: Probabilistic Ordered Indexes | `2026-12-04-skip-lists` |
 | 166 | 2026-12-04 | Erasure Coding vs Replication for Durable Storage | `2026-12-04-erasure-coding-vs-replication` |
+| 167 | 2026-12-05 | Chain Replication: Strong Consistency with a Head and a Tail | `2026-12-05-chain-replication` |
+| 168 | 2026-12-05 | Failure Detectors: Heartbeats, Timeouts, and Phi Accrual | `2026-12-05-failure-detectors` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

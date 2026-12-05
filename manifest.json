@@ -1188,5 +1188,19 @@
     "title": "Erasure Coding vs Replication for Durable Storage",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-05-chain-replication",
+    "date": "2026-12-05",
+    "title": "Chain Replication: Strong Consistency with a Head and a Tail",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-05-failure-detectors",
+    "date": "2026-12-05",
+    "title": "Failure Detectors: Heartbeats, Timeouts, and Phi Accrual",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

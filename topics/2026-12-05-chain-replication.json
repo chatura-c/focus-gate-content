@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-05-chain-replication",
+  "date": "2026-12-05",
+  "title": "Chain Replication: Strong Consistency with a Head and a Tail",
+  "category": "system-design",
+  "lesson": "Chain replication, introduced by van Renesse and Schneider in 2004, is a primary-backup style replication scheme that delivers strong consistency (linearizable reads and writes) while spreading the replication work across replicas. Instead of one primary fanning each write out to all backups, the replicas are arranged in a line: a head, zero or more middle nodes, and a tail. Every write enters at the head, which applies it and forwards it to its successor; each node applies and forwards in turn, and when the update reaches the tail it is committed and the tail sends the acknowledgement back to the client.\n\nReads are served only by the tail. Because the tail only ever holds updates that every other node in the chain has already applied, anything the tail returns is fully replicated, and since a single node orders all reads against all committed writes, clients get a linearizable view of the data without any extra quorum round trips. The cost is latency: a write must traverse every node in sequence, so write latency grows with chain length, and one slow node in the middle stalls every write behind it. Read throughput is also limited by a single node, the tail.\n\nFailure handling is simple because each node only talks to its neighbors. A separate, highly available configuration service (typically itself built on Paxos or Raft) monitors the chain and reconfigures it. If the head fails, its successor becomes the new head; writes that had not yet left the old head are lost before commit, and clients retry. If the tail fails, its predecessor becomes the new tail, which is safe because the predecessor already holds every update the old tail had. If a middle node fails, the configuration service links its predecessor to its successor, and the predecessor resends any updates it had forwarded that the successor might not have received; each node tracks such in-flight updates until an acknowledgement flows back from the tail. New replicas are added at the tail after copying state.\n\nThe main extension is CRAQ (Chain Replication with Apportioned Queries), which lets any node serve reads. Each node keeps an object's versions marked clean (known committed) or dirty (received but not yet acknowledged by the tail). A read hitting a clean object is answered locally; a read hitting a dirty object asks the tail which version is committed and returns that one, preserving strong consistency while spreading read load across the chain. The same head-to-tail pipelining idea appears in systems like the HDFS block write pipeline, where a client streams data to one DataNode that forwards it to the next. Compared with Raft or Paxos, chain replication needs every replica in the chain to participate in each write (not just a majority) and relies on an external service for membership, but in exchange it offers a very simple data path and high write throughput, since the head isn't fanning out to every replica.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "ordering",
+      "prompt": "Order the path of a single write in basic chain replication.",
+      "items": [
+        "The tail applies the update and acknowledges the client",
+        "The client sends the write to the head",
+        "Each middle node applies the update and forwards it to its successor",
+        "The head applies the update and forwards it down the chain"
+      ],
+      "answer": [1, 3, 2, 0],
+      "explanation": "Writes enter at the head, flow node-by-node down the chain, and are committed and acknowledged only once the tail has applied them."
+    },
+    {
+      "id": "q2",
+      "type": "mcq",
+      "prompt": "Why can the tail serve reads in basic chain replication without violating strong consistency?",
+      "options": [
+        "The tail runs a quorum read against all other replicas before answering",
+        "Any update the tail holds has already been applied by every node, so it only returns fully committed data",
+        "The tail caches only data that is older than a fixed staleness bound",
+        "Clients attach vector clocks that the tail uses to merge versions"
+      ],
+      "answer": 1,
+      "explanation": "Because updates reach the tail last, the tail's state is exactly the set of committed writes, so reading from it gives a linearizable view."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "When the tail of a chain fails, promoting its predecessor to tail is safe because the predecessor already holds every update the old tail had.",
+      "answer": true,
+      "explanation": "Updates flow toward the tail, so each node's state is a superset of its successor's, making the predecessor a safe new tail."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "What is the main performance weakness of a long chain?",
+      "options": [
+        "Reads become eventually consistent",
+        "Write latency grows with the number of nodes, and one slow node stalls every write behind it",
+        "The head must send every write to every replica in parallel",
+        "Each node must store only a shard of the data"
+      ],
+      "answer": 1,
+      "explanation": "Writes traverse the chain sequentially, so latency adds up node by node and a single straggler holds up the whole pipeline."
+    },
+    {
+      "id": "q5",
+      "type": "fill_blank",
+      "prompt": "In CRAQ, a node holding an uncommitted (\"____\") version of an object asks the tail which version is committed before answering a read.",
+      "answer": "dirty",
+      "acceptable": ["dirty version"],
+      "explanation": "Dirty versions haven't been acknowledged by the tail yet, so the node checks with the tail to return only the committed version."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Chain replication decides membership changes on its own using a majority vote among the replicas in the chain, so it needs no external configuration service.",
+      "answer": false,
+      "explanation": "Chain replication relies on a separate highly available configuration service (often Paxos- or Raft-based) to detect failures and rewire the chain."
+    }
+  ]
+}
