@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-06-flp-and-two-generals",
+  "date": "2026-12-06",
+  "title": "Impossibility Results: The Two Generals Problem and FLP",
+  "category": "system-design",
+  "lesson": "Two classic impossibility results explain why distributed agreement is hard, and why real systems are built the way they are. The first is the Two Generals Problem. Two armies on opposite hills must attack at the same time to win, and they can only communicate by messengers who may be captured. General A sends \"attack at dawn\"; but A cannot know the message arrived unless B sends an acknowledgment, and B cannot know the acknowledgment arrived unless A acknowledges it, and so on forever. It can be proven that no protocol with a finite number of messages over an unreliable link guarantees both sides reach certain, common agreement: whatever the last message is, its sender cannot know it was delivered, so the protocol must also work without it, and by induction it must work with zero messages, which is impossible.\n\nThe practical lesson is that over a lossy network you can never be certain the other side knows what you know. A client whose request times out cannot tell whether the server never received it, processed it and crashed, or processed it and the response was lost. Systems cope by accepting uncertainty rather than eliminating it: retries combined with idempotency keys make \"maybe it happened\" safe to repeat, and TCP's handshakes give high probability of agreement rather than certainty.\n\nThe second result, FLP (Fischer, Lynch, and Paterson, 1985), is about crashes rather than message loss. It assumes a fully asynchronous system, where messages are reliably delivered but may take arbitrarily long and there are no clocks, and proves that no deterministic consensus algorithm can guarantee it will always terminate if even a single process may crash. The intuition: because a crashed process and a very slow one are indistinguishable, an adversarial schedule can always delay exactly the message that would have tipped the system into a decision, keeping it undecided forever.\n\nFLP does not say consensus is impossible in practice; it says you cannot guarantee both safety (never deciding two different values) and liveness (always eventually deciding) under pure asynchrony. Real protocols such as Paxos and Raft choose to always preserve safety and only guarantee progress when the network behaves reasonably, the partial synchrony model of Dwork, Lynch, and Stockmeyer, in which timing bounds eventually hold. Timeouts and failure detectors supply that assumption, and randomization (as in Ben-Or's protocol or Raft's randomized election timeouts) breaks the adversarial symmetry. So when a Raft cluster flaps through repeated elections during a bad network period, it is FLP in action: the cluster stays correct but temporarily cannot make progress.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "What does the FLP impossibility result actually prove?",
+      "options": [
+        "Consensus is impossible in any real distributed system",
+        "In a fully asynchronous system, no deterministic consensus algorithm can guarantee termination if even one process may crash",
+        "Consensus requires at least 3f+1 nodes to tolerate f crashes",
+        "Messages over an unreliable network can never be delivered"
+      ],
+      "answer": 1,
+      "explanation": "FLP is specifically about guaranteed termination of deterministic consensus under pure asynchrony with a possible single crash, not a claim that consensus never works in practice."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "The Two Generals Problem shows that a finite protocol over a lossy link cannot guarantee both parties are certain they agree, because the sender of the final message can never know it was delivered.",
+      "answer": true,
+      "explanation": "Any last message could be lost without its sender knowing, so the protocol must succeed without it, and inductively without any messages, which is impossible."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "How do practical consensus protocols like Raft and Paxos live with the FLP result?",
+      "options": [
+        "They give up safety during network partitions so they can always decide",
+        "They assume a fully synchronous network with known message delays at all times",
+        "They always preserve safety and only guarantee progress once the network behaves with bounded timing (partial synchrony)",
+        "They avoid crashes by running every node on redundant hardware"
+      ],
+      "answer": 2,
+      "explanation": "Paxos and Raft never decide conflicting values, but they only make progress when timing assumptions eventually hold, which sidesteps FLP's pure-asynchrony setting."
+    },
+    {
+      "id": "q4",
+      "type": "fill_blank",
+      "prompt": "A client's request times out and it can't know whether the server processed it, so it retries safely by attaching an ____ key that lets the server detect duplicates.",
+      "answer": "idempotency",
+      "acceptable": ["idempotent", "idempotence"],
+      "explanation": "Idempotency keys make an uncertain \"maybe it happened\" outcome safe to repeat, which is how systems accept the uncertainty the Two Generals Problem proves unavoidable."
+    },
+    {
+      "id": "q5",
+      "type": "true_false",
+      "prompt": "Under FLP's asynchronous model, the core difficulty is that a crashed process is indistinguishable from one that is merely very slow.",
+      "answer": true,
+      "explanation": "Without timing bounds no process can tell a crash from a delay, so an adversarial schedule can keep postponing the decisive message forever."
+    },
+    {
+      "id": "q6",
+      "type": "ordering",
+      "prompt": "Order the steps of the inductive argument behind the Two Generals impossibility:",
+      "items": [
+        "Its sender can't know whether it was delivered, so the protocol must also succeed if it's lost",
+        "Assume some finite protocol guarantees agreement",
+        "Remove that message and repeat until no messages remain, a contradiction",
+        "Consider the last message the protocol sends"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "The proof assumes a finite protocol, shows the final message is always dispensable, and peels messages off one by one until agreement with zero communication is required, which is absurd."
+    }
+  ]
+}

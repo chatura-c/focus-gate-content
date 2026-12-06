@@ -1202,5 +1202,19 @@
     "title": "Failure Detectors: Heartbeats, Timeouts, and Phi Accrual",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-06-flp-and-two-generals",
+    "date": "2026-12-06",
+    "title": "Impossibility Results: The Two Generals Problem and FLP",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-06-byzantine-fault-tolerance",
+    "date": "2026-12-06",
+    "title": "Byzantine Fault Tolerance: Why 3f+1 Nodes",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

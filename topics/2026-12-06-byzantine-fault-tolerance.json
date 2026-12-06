@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-06-byzantine-fault-tolerance",
+  "date": "2026-12-06",
+  "title": "Byzantine Fault Tolerance: Why 3f+1 Nodes",
+  "category": "system-design",
+  "lesson": "Protocols like Raft and Paxos are crash fault tolerant: they assume a faulty node simply stops (or is slow), but never lies. A Byzantine fault is anything worse: a node that sends corrupted data, tells different peers different things, forges votes, or deliberately tries to break the protocol, whether because of a bug, hardware corruption, or a malicious operator. The name comes from Lamport, Shostak, and Pease's 1982 paper \"The Byzantine Generals Problem\", which showed that agreement is still possible with traitors present, but only with more nodes and more communication than the crash-only case.\n\nThe key numbers: tolerating f crash faults needs n = 2f+1 replicas, because any two majorities overlap in at least one node. Tolerating f Byzantine faults needs n = 3f+1. The reasoning is that a node can only wait for n-f replies, since f nodes might never answer. Among the replies it does get, up to f could come from liars, so the honest replies, at least n-2f, must outnumber the f faulty ones: n-2f > f, giving n > 3f. Equivalently, BFT protocols use quorums of 2f+1 out of 3f+1, and any two such quorums overlap in at least f+1 nodes, guaranteeing at least one honest node sits in both and carries the truth from one quorum to the other.\n\nPBFT (Practical Byzantine Fault Tolerance, Castro and Liskov, 1999) made this usable for state-machine replication under partial synchrony. A primary assigns a sequence number to each request in a pre-prepare message; replicas broadcast prepare messages and wait for 2f+1 matching ones, proving a quorum agrees on the ordering; then they broadcast commit messages and execute once 2f+1 commits arrive. Messages are authenticated so a faulty node cannot impersonate others. If the primary is faulty or stalls, replicas run a view change to elect the next primary. Because every replica talks to every other in the prepare and commit phases, PBFT's normal-case communication is O(n^2), which limits it to small clusters; later protocols such as HotStuff restructure the phases around a leader to reduce per-decision communication to linear.\n\nBFT is the norm in blockchains and multi-organization systems, where participants do not trust each other. Inside a single company's datacenter it is rare: nodes are run by one administrator, the extra replicas and message rounds are costly, and the most common source of \"arbitrary\" behavior, a deterministic software bug, would hit every replica running the same code at once, which BFT does not protect against unless implementations are diverse. Instead, ordinary systems defend against data corruption more cheaply with checksums, authenticated messages, and fencing, while relying on crash-tolerant consensus.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "How many replicas does a BFT protocol need to tolerate f Byzantine faults, compared with f crash faults?",
+      "options": [
+        "2f+1 for both",
+        "3f+1 for Byzantine, 2f+1 for crash",
+        "f+1 for Byzantine, 2f+1 for crash",
+        "4f+1 for Byzantine, 3f+1 for crash"
+      ],
+      "answer": 1,
+      "explanation": "Crash tolerance needs overlapping majorities (2f+1), while Byzantine tolerance needs honest replies to outnumber liars among the n-f that respond, which forces n = 3f+1."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "To tolerate f = 2 Byzantine replicas, a BFT cluster needs at least ____ nodes.",
+      "answer": "7",
+      "acceptable": ["seven"],
+      "explanation": "n = 3f+1 = 3(2)+1 = 7."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "Running the same BFT protocol on replicas that all execute identical software reliably protects against a deterministic bug in that software.",
+      "answer": false,
+      "explanation": "A deterministic bug misbehaves identically on every replica, so more than f nodes are faulty at once; BFT only helps against such bugs if implementations are diverse."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order PBFT's normal-case phases for a single client request.",
+      "items": [
+        "Replicas broadcast commit messages and execute after 2f+1 matching commits",
+        "Replicas broadcast prepare messages and wait for 2f+1 matching prepares",
+        "The client sends its request to the primary",
+        "The primary assigns a sequence number in a pre-prepare message"
+      ],
+      "answer": [2, 3, 1, 0],
+      "explanation": "The request reaches the primary, which proposes an order via pre-prepare; prepares establish a quorum agrees on that order, and commits ensure it survives before execution."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "Why does a BFT quorum of 2f+1 out of 3f+1 nodes guarantee safety across two different quorums?",
+      "options": [
+        "Any two such quorums overlap in at least f+1 nodes, so at least one honest node is in both",
+        "Each quorum contains only honest nodes",
+        "The primary signs every message, so liars are excluded",
+        "Two quorums can never form at the same time"
+      ],
+      "answer": 0,
+      "explanation": "Two quorums of 2f+1 from 3f+1 overlap in at least f+1 nodes, and since at most f are faulty, one honest node links them and prevents conflicting decisions."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Most internal datacenter databases use crash fault tolerant consensus rather than BFT because their nodes share a single trusted administrator and BFT's extra replicas and message rounds are costly.",
+      "answer": true,
+      "explanation": "When all nodes are mutually trusted, the main risk is crashes, so the higher cost of BFT is rarely justified outside multi-party or adversarial settings like blockchains."
+    }
+  ]
+}

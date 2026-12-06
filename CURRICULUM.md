@@ -179,6 +179,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 166 | 2026-12-04 | Erasure Coding vs Replication for Durable Storage | `2026-12-04-erasure-coding-vs-replication` |
 | 167 | 2026-12-05 | Chain Replication: Strong Consistency with a Head and a Tail | `2026-12-05-chain-replication` |
 | 168 | 2026-12-05 | Failure Detectors: Heartbeats, Timeouts, and Phi Accrual | `2026-12-05-failure-detectors` |
+| 169 | 2026-12-06 | Impossibility Results: The Two Generals Problem and FLP | `2026-12-06-flp-and-two-generals` |
+| 170 | 2026-12-06 | Byzantine Fault Tolerance: Why 3f+1 Nodes | `2026-12-06-byzantine-fault-tolerance` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
