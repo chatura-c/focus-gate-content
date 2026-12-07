@@ -1216,5 +1216,19 @@
     "title": "Byzantine Fault Tolerance: Why 3f+1 Nodes",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-07-raft-linearizable-reads",
+    "date": "2026-12-07",
+    "title": "Linearizable Reads in Raft: Log Reads, ReadIndex, and Leader Leases",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-07-spanner-truetime-commit-wait",
+    "date": "2026-12-07",
+    "title": "Spanner's TrueTime and Commit Wait: External Consistency from Bounded Clocks",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

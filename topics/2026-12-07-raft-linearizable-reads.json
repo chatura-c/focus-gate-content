@@ -1,0 +1,71 @@
+{
+  "id": "2026-12-07-raft-linearizable-reads",
+  "date": "2026-12-07",
+  "title": "Linearizable Reads in Raft: Log Reads, ReadIndex, and Leader Leases",
+  "category": "system-design",
+  "lesson": "Raft makes writes linearizable by committing them through the replicated log, but reads are a subtler problem. The tempting shortcut is to let the leader answer reads straight from its local state machine. That breaks linearizability: a leader can be cut off by a partition while the majority elects a new leader and commits new writes, and the old leader, unaware it has been deposed, keeps serving stale values. A client could write through the new leader and then read an older value from the old one, which a linearizable system must never allow.\n\nThe simplest correct fix is to send reads through the log too: the leader appends a read entry, waits for it to commit, then answers. Committing proves a majority still accepts this leader at that point in the log, so the answer is current. The cost is that every read now pays for a log append, replication to a majority, and usually a disk write, which is wasteful for read-heavy workloads.\n\nReadIndex, described in Diego Ongaro's Raft dissertation, keeps the safety without the log write. The leader first makes sure it has committed an entry from its own term (new leaders commit a no-op at the start of their term for this reason), records its current commit index as the read index, then sends a round of heartbeats and waits for a majority to acknowledge them, proving no newer leader existed when the read arrived. Once its state machine has applied entries up to the read index, it serves the read locally. This costs one network round trip and no disk I/O, and it extends to followers: a follower can ask the leader for a read index, wait until it has applied that far, and serve the read itself, spreading read load across the cluster.\n\nLeader leases remove even that round trip by relying on time. Followers will not start an election until an election timeout passes without hearing from the leader, so once a majority acknowledges a heartbeat, the leader can assume no rival leader will exist for roughly an election timeout measured from when that heartbeat was sent, and it can serve reads locally during that window. The catch is that safety now depends on bounded clock drift between machines: if a leader's clock runs slow, or the process pauses long enough to outlive its lease without noticing, it can serve stale reads. Systems expose this as an explicit tradeoff; etcd, for example, defaults to the ReadIndex-based safe mode and offers lease-based reads as an option for lower latency.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Why is it unsafe for a Raft leader to answer reads directly from its local state with no extra checks?",
+      "options": [
+        "The leader's state machine is always behind its followers",
+        "A partitioned leader may not know it has been replaced, and can return values older than writes already committed by a new leader",
+        "Reads would be written to the log twice",
+        "Followers would reject the leader's next heartbeat"
+      ],
+      "answer": 1,
+      "explanation": "A deposed leader cut off from the majority can keep serving its old state after a new leader commits newer writes, which violates linearizability."
+    },
+    {
+      "id": "q2",
+      "type": "ordering",
+      "prompt": "Order the steps a Raft leader takes to serve a read using ReadIndex.",
+      "items": [
+        "Wait until the state machine has applied entries up to the read index",
+        "Record the current commit index as the read index",
+        "Send a heartbeat round and wait for a majority to acknowledge",
+        "Serve the read from the local state machine",
+        "Ensure an entry from the leader's current term has been committed"
+      ],
+      "answer": [4, 1, 2, 0, 3],
+      "explanation": "The leader confirms its commit index is current for its term, captures it, proves it is still leader via a majority heartbeat, catches its state machine up, then answers."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "ReadIndex avoids writing anything to the Raft log or disk, but still costs a network round trip to a majority for each read (or batch of reads).",
+      "answer": true,
+      "explanation": "ReadIndex replaces the log append with a heartbeat confirmation, so it skips disk I/O but still needs a majority round trip."
+    },
+    {
+      "id": "q4",
+      "type": "fill_blank",
+      "prompt": "Lease-based reads skip the heartbeat round trip, but their safety depends on bounded clock ____ between the leader and its followers.",
+      "answer": "drift",
+      "acceptable": ["skew", "drift rate", "clock drift"],
+      "explanation": "The leader assumes no rival can be elected for about an election timeout, which only holds if clocks on different machines advance at close to the same rate."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "How can a Raft follower serve a linearizable read without forwarding the whole read to the leader?",
+      "options": [
+        "By answering from its local state immediately, since followers are never stale",
+        "By asking the leader for a read index, waiting until it has applied up to that index, then reading locally",
+        "By starting an election and becoming leader first",
+        "By reading from any other follower and comparing results"
+      ],
+      "answer": 1,
+      "explanation": "The leader supplies a confirmed read index, and once the follower has applied that far its local state reflects every write committed before the read arrived."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "A long garbage-collection pause on the leader is harmless to lease-based reads, because the lease is measured in log entries rather than time.",
+      "answer": false,
+      "explanation": "Leases are time-based, so a leader that pauses past its lease without noticing may resume and serve stale reads after a new leader has taken over."
+    }
+  ]
+}

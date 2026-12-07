@@ -181,6 +181,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 168 | 2026-12-05 | Failure Detectors: Heartbeats, Timeouts, and Phi Accrual | `2026-12-05-failure-detectors` |
 | 169 | 2026-12-06 | Impossibility Results: The Two Generals Problem and FLP | `2026-12-06-flp-and-two-generals` |
 | 170 | 2026-12-06 | Byzantine Fault Tolerance: Why 3f+1 Nodes | `2026-12-06-byzantine-fault-tolerance` |
+| 171 | 2026-12-07 | Linearizable Reads in Raft: Log Reads, ReadIndex, and Leader Leases | `2026-12-07-raft-linearizable-reads` |
+| 172 | 2026-12-07 | Spanner's TrueTime and Commit Wait: External Consistency from Bounded Clocks | `2026-12-07-spanner-truetime-commit-wait` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
