@@ -1,0 +1,71 @@
+{
+  "id": "2026-12-08-percolator-transactions",
+  "date": "2026-12-08",
+  "title": "Percolator: Multi-Row Transactions on a Key-Value Store",
+  "category": "system-design",
+  "lesson": "Many scalable key-value stores, Google's Bigtable among them, only offer atomic operations within a single row. Percolator, the system Google built for incremental web indexing (Peng and Dabek, OSDI 2010), layers multi-row, cross-machine ACID transactions with snapshot isolation on top of that, without adding a dedicated transaction coordinator service. Its ideas live on in several systems; TiKV, the storage layer under TiDB, uses a Percolator-style protocol.\n\nTwo ingredients make it work. First, a timestamp oracle hands out strictly increasing timestamps, so every transaction gets a start timestamp (its snapshot) and later a commit timestamp. Second, each logical cell is stored alongside extra metadata columns in the same row: a data column holding versioned values keyed by start timestamp, a lock column marking an in-flight write, and a write column holding commit records that map a commit timestamp to the start timestamp whose data it made visible. Because these live in one row, the store's single-row atomicity is enough to update them together.\n\nCommit is a client-driven two-phase protocol. In the prewrite phase the client picks one written cell as the primary and, for every cell it wants to write, checks for conflicts: if any commit record is newer than its start timestamp, another transaction wrote the cell concurrently, and if any lock is present, another transaction is mid-commit; either way it aborts. Otherwise it writes the data at its start timestamp plus a lock, with each secondary lock pointing at the primary. Then it fetches a commit timestamp and commits the primary alone: in one single-row operation it confirms its lock is still there, writes the commit record, and removes the lock. That single-row write is the commit point for the entire transaction; the secondaries are then committed the same way, and that can even happen lazily.\n\nThe primary is also what makes crash recovery work without a coordinator. A reader at some snapshot that hits a lock older than its snapshot cannot just ignore it, because that transaction might already be committed. It follows the lock to the primary: if the primary has a commit record, the transaction committed and the reader rolls the secondary forward; if the primary's lock is gone with no commit record, it was rolled back and the stale lock is removed; if the primary lock is still there and its owner appears dead, the reader rolls it back. The cost of the design is extra round trips per commit, a central timestamp oracle that every transaction depends on, and lock-cleanup latency when clients crash, which is why it suits throughput-oriented workloads better than ultra-low-latency ones.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "In Percolator, what single event makes an entire multi-row transaction committed?",
+      "options": [
+        "The timestamp oracle issuing a commit timestamp",
+        "All prewrite locks being successfully written",
+        "The commit record being written to the primary cell, replacing its lock",
+        "Every secondary cell receiving its commit record"
+      ],
+      "answer": 2,
+      "explanation": "Committing the primary is one atomic single-row operation, so it serves as the commit point for the whole transaction, and secondaries can be finished afterwards."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Percolator requires the underlying key-value store to support atomic multi-row transactions.",
+      "answer": false,
+      "explanation": "Percolator only needs single-row atomicity, because it keeps a cell's data, lock, and write metadata in the same row and builds multi-row transactions on top of that."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "The central service that hands every Percolator transaction its strictly increasing start and commit timestamps is called the timestamp ____.",
+      "answer": "oracle",
+      "acceptable": ["oracle service", "TSO"],
+      "explanation": "The timestamp oracle provides the monotonically increasing timestamps that define snapshots and commit order."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order the steps of a Percolator transaction, earliest first.",
+      "items": [
+        "Write the commit record on the primary and remove its lock",
+        "Prewrite: write data plus locks on all cells, checking for conflicts",
+        "Get a start timestamp and read from that snapshot",
+        "Commit the secondary cells",
+        "Get a commit timestamp"
+      ],
+      "answer": [2, 1, 4, 0, 3],
+      "explanation": "The transaction reads at its start timestamp, prewrites all cells, gets a commit timestamp, commits the primary as the commit point, and then commits the secondaries."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "A reader finds a stale lock on a secondary cell from a crashed client. It checks the primary and sees a commit record for that transaction. What should it do?",
+      "options": [
+        "Roll the transaction back, since its client crashed",
+        "Roll the secondary forward by writing its commit record and removing the lock",
+        "Ignore the lock and read the older version",
+        "Abort its own transaction and retry later"
+      ],
+      "answer": 1,
+      "explanation": "A commit record on the primary means the transaction committed, so the secondary must be rolled forward to match it."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "During prewrite, if a cell already has a commit record newer than the transaction's start timestamp, the transaction must abort.",
+      "answer": true,
+      "explanation": "A newer commit record means a concurrent transaction already wrote that cell, which is a write-write conflict under snapshot isolation."
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-08-flexible-paxos-quorums",
+  "date": "2026-12-08",
+  "title": "Flexible Paxos: Trading Election Quorums for Replication Quorums",
+  "category": "system-design",
+  "lesson": "Classic Paxos, and Multi-Paxos and Raft after it, use simple majorities for everything. Paxos has two phases: phase 1 (prepare), where a would-be leader asks a quorum of acceptors to promise to follow it and to report any values they have already accepted, and phase 2 (accept), where the leader asks a quorum to accept a value. Majorities work because any two majorities of the same N nodes must overlap, so whatever one quorum did, the next quorum always contains at least one node that saw it.\n\nIn 2016, Heidi Howard, Dahlia Malkhi, and Alexander Spiegelman pointed out in Flexible Paxos that this is stronger than safety needs. The only overlap that matters is between a phase-1 quorum and any phase-2 quorum: a new leader's prepare quorum must contain at least one acceptor from every quorum that may have accepted a value, so it learns about anything that might already be chosen. Two phase-2 quorums never need to overlap each other, and neither do two phase-1 quorums. With simple counting quorums, the requirement reduces to Q1 + Q2 > N, where Q1 is the phase-1 quorum size and Q2 is the phase-2 quorum size.\n\nThis matters because the two phases run at very different rates. In Multi-Paxos a stable leader runs phase 1 once when it takes over and then runs only phase 2 for every command it replicates. So you can shrink Q2 to make the common path faster and cheaper, and pay for it with a bigger Q1. With N = 10, for example, Q2 = 3 and Q1 = 8 satisfies 3 + 8 > 10: each write waits for only 3 acknowledgments instead of 6, so the slowest replicas stop setting the commit latency.\n\nThe tradeoff is in fault tolerance, which becomes asymmetric. While the leader is healthy, the system keeps committing as long as any Q2 nodes are reachable, so it tolerates N - Q2 failures in steady state. But electing a new leader needs Q1 nodes, so only N - Q1 failures can be survived when a leader change is required; in the example, losing 3 of 10 nodes still allows writes under the current leader, but a leader failure at that point leaves the cluster unable to elect a successor. Flexible Paxos also allows non-counting quorum systems, such as a grid where phase 1 uses a full column and phase 2 uses a full row. It is a reminder that majority quorums are a convenient default, not a law.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "According to Flexible Paxos, which quorum intersection is actually required for safety?",
+      "options": [
+        "Every pair of phase-2 (accept) quorums must intersect",
+        "Every pair of phase-1 (prepare) quorums must intersect",
+        "Every phase-1 quorum must intersect every phase-2 quorum",
+        "All quorums must be simple majorities"
+      ],
+      "answer": 2,
+      "explanation": "A new leader's prepare quorum must overlap any accept quorum that might have chosen a value, and that is the only intersection safety needs."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "With N = 7 acceptors and a phase-2 (replication) quorum of 2, the smallest valid phase-1 quorum size is ____.",
+      "answer": "6",
+      "acceptable": ["six"],
+      "explanation": "Q1 + Q2 must exceed N, so Q1 + 2 > 7 means Q1 must be at least 6."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "In Multi-Paxos with a stable leader, shrinking the phase-2 quorum is attractive because phase 2 runs for every replicated command while phase 1 runs only on leader changes.",
+      "answer": true,
+      "explanation": "Phase 2 is the steady-state hot path, so making its quorum smaller lowers per-write latency, while the larger phase-1 cost is paid only rarely."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "A cluster of N = 10 uses Q1 = 8 and Q2 = 3. Three nodes fail, and then the leader fails. What happens?",
+      "options": [
+        "A new leader is elected normally, since 6 nodes remain",
+        "Writes continue without any leader",
+        "No new leader can be elected, because fewer than 8 nodes remain",
+        "The cluster silently loses committed writes"
+      ],
+      "answer": 2,
+      "explanation": "Only 6 nodes are left, which is below the phase-1 quorum of 8, so leader election is blocked even though steady-state writes needed only 3."
+    },
+    {
+      "id": "q5",
+      "type": "true_false",
+      "prompt": "Under Flexible Paxos, two different phase-2 quorums are allowed to have no nodes in common.",
+      "answer": true,
+      "explanation": "Accept quorums never need to overlap each other, because the overlap with the next leader's prepare quorum is what preserves chosen values."
+    },
+    {
+      "id": "q6",
+      "type": "mcq",
+      "prompt": "Why do classic majority quorums work for both phases of Paxos?",
+      "options": [
+        "Majorities are the fastest possible quorum for every operation",
+        "Any two majorities of the same N nodes always share at least one node",
+        "Majorities remove the need for a phase-1 prepare step",
+        "Majorities can tolerate the failure of every node but one"
+      ],
+      "answer": 1,
+      "explanation": "Two sets that each hold more than half of N must overlap, which automatically satisfies every intersection Paxos could need."
+    }
+  ]
+}

@@ -1230,5 +1230,19 @@
     "title": "Spanner's TrueTime and Commit Wait: External Consistency from Bounded Clocks",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-08-percolator-transactions",
+    "date": "2026-12-08",
+    "title": "Percolator: Multi-Row Transactions on a Key-Value Store",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-08-flexible-paxos-quorums",
+    "date": "2026-12-08",
+    "title": "Flexible Paxos: Trading Election Quorums for Replication Quorums",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

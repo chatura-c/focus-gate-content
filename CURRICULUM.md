@@ -183,6 +183,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 170 | 2026-12-06 | Byzantine Fault Tolerance: Why 3f+1 Nodes | `2026-12-06-byzantine-fault-tolerance` |
 | 171 | 2026-12-07 | Linearizable Reads in Raft: Log Reads, ReadIndex, and Leader Leases | `2026-12-07-raft-linearizable-reads` |
 | 172 | 2026-12-07 | Spanner's TrueTime and Commit Wait: External Consistency from Bounded Clocks | `2026-12-07-spanner-truetime-commit-wait` |
+| 173 | 2026-12-08 | Percolator: Multi-Row Transactions on a Key-Value Store | `2026-12-08-percolator-transactions` |
+| 174 | 2026-12-08 | Flexible Paxos: Trading Election Quorums for Replication Quorums | `2026-12-08-flexible-paxos-quorums` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
