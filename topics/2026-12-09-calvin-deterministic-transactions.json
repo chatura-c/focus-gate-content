@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-09-calvin-deterministic-transactions",
+  "date": "2026-12-09",
+  "title": "Calvin: Deterministic Transaction Ordering Instead of Two-Phase Commit",
+  "category": "system-design",
+  "lesson": "Most distributed databases decide the outcome of a transaction while running it: participants take locks, do their work, and then use two-phase commit to agree on commit or abort, because any node might fail or hit a conflict partway through. Calvin, a 2012 research system from Alexander Thomson, Daniel Abadi, and colleagues at Yale, turns this around. It agrees on the order of transactions first, before any of them run, and then requires every replica to execute them deterministically in that order. If every replica starts from the same state and applies the same inputs in the same order with no randomness, they all reach the same result without exchanging commit votes.\n\nCalvin has three layers. The sequencing layer collects incoming transaction requests into short batches (epochs of about 10 milliseconds), replicates those batches (synchronously with Paxos or asynchronously), and fixes a global order for them. The scheduling layer runs transactions with deterministic locking: each transaction must declare its read and write sets up front, and locks are granted strictly in the global sequence order, so two conflicting transactions are always serialized the same way on every replica. The storage layer is a plain key-value or storage engine underneath. For a transaction that spans partitions, each participant does its local reads, sends the results to the other participants, and each one then runs the transaction logic and applies its own local writes.\n\nThe payoff is that a node crash can no longer force an abort. In a conventional system a participant that crashes mid-transaction makes the coordinator abort through 2PC. In Calvin the transaction's input is already durably logged and ordered, so a crashed node simply recovers by replaying the input log from a checkpoint and arrives at the same state. Only deterministic, logic-level aborts (for example, insufficient balance) remain, and every replica reaches those identically. Replicas keep in sync by replicating inputs rather than outputs, which is a form of active (state-machine) replication.\n\nThe costs follow from the same design. Read and write sets must be known before execution; for dependent transactions whose keys depend on data they read (such as updating rows found through a secondary index), Calvin first runs a reconnaissance read to predict the set, then restarts the transaction if the prediction turns out wrong when it runs (called OLLP, optimistic lock location prediction). Batching adds a few milliseconds of latency, and because locks are granted strictly in order, one slow transaction can delay later transactions that conflict with it. Calvin's ideas influenced commercial systems; the FaunaDB (later Fauna) database was built on a Calvin-inspired transaction protocol.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "What is the core idea that lets Calvin avoid two-phase commit for distributed transactions?",
+      "options": [
+        "It only supports single-partition transactions",
+        "It agrees on a global transaction order first, then every replica executes deterministically in that order",
+        "It uses synchronized atomic clocks to timestamp commits",
+        "It lets each partition commit independently and reconciles conflicts later"
+      ],
+      "answer": 1,
+      "explanation": "Once the order is fixed and execution is deterministic, every participant reaches the same outcome without a commit vote."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "In Calvin, if a node crashes in the middle of a multi-partition transaction, the transaction must be aborted.",
+      "answer": false,
+      "explanation": "The transaction's input is already durably logged in the global order, so the crashed node recovers by replaying the log and reaches the same result."
+    },
+    {
+      "id": "q3",
+      "type": "ordering",
+      "prompt": "Order the path of a transaction through Calvin, earliest first.",
+      "items": [
+        "Locks are granted in global sequence order using the declared read/write sets",
+        "The client submits a transaction request",
+        "The storage layer applies the transaction's writes",
+        "The sequencer adds the request to an epoch batch and replicates it"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "Requests are batched and ordered by the sequencer first, then the scheduler locks in that order, and the storage layer finally applies writes."
+    },
+    {
+      "id": "q4",
+      "type": "fill_blank",
+      "prompt": "For dependent transactions whose keys aren't known up front, Calvin runs a reconnaissance read first and restarts on a wrong guess; this technique is called ____ lock location prediction.",
+      "answer": "optimistic",
+      "acceptable": ["OLLP"],
+      "explanation": "OLLP (optimistic lock location prediction) guesses the read/write set from a preliminary read and restarts the transaction if the guess turns out wrong."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "Which is a real cost of Calvin's design?",
+      "options": [
+        "Replicas must exchange full output state after every transaction",
+        "Transactions must declare read/write sets in advance, and batching adds latency",
+        "It cannot provide serializable isolation",
+        "Every transaction requires a 2PC round between replicas"
+      ],
+      "answer": 1,
+      "explanation": "Deterministic locking needs known read/write sets, and collecting requests into epochs adds a few milliseconds before execution starts."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Calvin keeps replicas consistent by replicating transaction inputs rather than the resulting data changes.",
+      "answer": true,
+      "explanation": "Since execution is deterministic, replicating the ordered input log is enough for every replica to compute identical state."
+    }
+  ]
+}

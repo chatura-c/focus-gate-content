@@ -1,0 +1,71 @@
+{
+  "id": "2026-12-09-viewstamped-replication",
+  "date": "2026-12-09",
+  "title": "Viewstamped Replication: Primary-Backup Consensus with Views",
+  "category": "system-design",
+  "lesson": "Viewstamped Replication (VR) is a replication protocol by Brian Oki and Barbara Liskov, published in 1988, around the same time Lamport was developing Paxos and decades before Raft. Liskov and James Cowling published a cleaner version, \"Viewstamped Replication Revisited\", in 2012. VR solves the same problem as Paxos and Raft: keep 2f + 1 replicas executing the same sequence of operations so the service survives up to f crashed replicas. It is framed as primary-backup replication: at any moment one replica is the primary that orders requests, and the others are backups.\n\nTime is divided into numbered views. Each view has exactly one primary, and in VR the primary is not elected by a vote among candidates: it is chosen deterministically from the view number, round-robin over the sorted replica list (view v's primary is replica v mod N). In normal operation a client sends a request to the primary, which assigns it the next op-number, appends it to its log, and sends a PREPARE message to the backups. Each backup appends the operation in order and replies PREPAREOK. Once the primary has PREPAREOKs from f backups (so f + 1 replicas including itself hold the operation), the operation is committed; the primary executes it, replies to the client, and tells backups the new commit-number, usually piggybacked on the next PREPARE.\n\nIf backups stop hearing from the primary, they time out and start a view change to view v + 1. Replicas announce the change with STARTVIEWCHANGE; once a replica has heard from f others it sends a DOVIEWCHANGE message, containing its log and the last view in which it was in normal operation, to the new view's primary. The new primary waits for f + 1 of these (counting itself) and adopts the log from the replica with the highest last-normal view, breaking ties by the highest op-number. Because any committed operation was stored on f + 1 replicas and any f + 1 DOVIEWCHANGE messages must include at least one of them, no committed operation is lost. The new primary then sends STARTVIEW with the chosen log and normal operation resumes.\n\nCompared with Raft, the main difference is where the up-to-date log comes from. Raft restricts elections so only a candidate whose log is at least as up to date as a majority can win, so the new leader already has every committed entry. VR picks the next primary by view number and instead ships logs to it during the view change. VR Revisited also spells out a recovery protocol: a replica that restarts after losing its state must not vote or acknowledge anything until it has fetched current state from f + 1 replicas, otherwise it could help form a quorum while missing operations it previously acknowledged.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "In Viewstamped Replication, how is the primary for a new view chosen?",
+      "options": [
+        "Replicas vote, and the candidate with the most up-to-date log wins",
+        "It is determined by the view number, round-robin over the replica list",
+        "The replica with the lowest network latency to clients is picked",
+        "The previous primary hands off to a successor of its choice"
+      ],
+      "answer": 1,
+      "explanation": "VR assigns view v's primary deterministically (v mod N over the sorted replicas) instead of holding a vote among candidates."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "A VR group of 2f + 1 = 5 replicas commits an operation once the primary has received PREPAREOK from ____ backups.",
+      "answer": "2",
+      "acceptable": ["two", "f"],
+      "explanation": "With f = 2, the primary needs f backup acknowledgments so that f + 1 = 3 replicas, a majority, hold the operation."
+    },
+    {
+      "id": "q3",
+      "type": "ordering",
+      "prompt": "Order these steps of a VR view change, earliest first.",
+      "items": [
+        "The new primary sends STARTVIEW with the chosen log",
+        "Replicas send DOVIEWCHANGE, with their logs, to the new view's primary",
+        "Backups time out waiting to hear from the current primary",
+        "The new primary picks the log with the highest last-normal view and op-number",
+        "Replicas broadcast STARTVIEWCHANGE for view v + 1"
+      ],
+      "answer": [2, 4, 1, 3, 0],
+      "explanation": "A timeout triggers STARTVIEWCHANGE, then DOVIEWCHANGE carries logs to the new primary, which selects the most recent log and announces it with STARTVIEW."
+    },
+    {
+      "id": "q4",
+      "type": "true_false",
+      "prompt": "Like Raft, VR only lets a replica become the new primary if its log already contains every committed operation.",
+      "answer": false,
+      "explanation": "VR picks the primary by view number regardless of its log and repairs the log during the view change using the DOVIEWCHANGE messages it collects."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "Why can't committed operations be lost during a VR view change?",
+      "options": [
+        "Every operation is written to disk on all replicas before commit",
+        "The old primary always survives long enough to forward its log",
+        "A committed operation is on f + 1 replicas, and any f + 1 DOVIEWCHANGE messages must include at least one of them",
+        "Clients resend all their operations to the new primary"
+      ],
+      "answer": 2,
+      "explanation": "Two groups of f + 1 out of 2f + 1 replicas always overlap, so the new primary sees at least one log holding every committed operation."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "In VR Revisited, a replica that restarts after losing its state should wait to fetch current state from other replicas before it participates in quorums again.",
+      "answer": true,
+      "explanation": "A replica that forgot operations it acknowledged could otherwise help form a quorum missing committed operations, so the recovery protocol keeps it out until it catches up."
+    }
+  ]
+}

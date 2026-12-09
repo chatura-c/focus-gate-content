@@ -1244,5 +1244,19 @@
     "title": "Flexible Paxos: Trading Election Quorums for Replication Quorums",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-09-viewstamped-replication",
+    "date": "2026-12-09",
+    "title": "Viewstamped Replication: Primary-Backup Consensus with Views",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-09-calvin-deterministic-transactions",
+    "date": "2026-12-09",
+    "title": "Calvin: Deterministic Transaction Ordering Instead of Two-Phase Commit",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]
