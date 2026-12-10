@@ -187,6 +187,7 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 174 | 2026-12-08 | Flexible Paxos: Trading Election Quorums for Replication Quorums | `2026-12-08-flexible-paxos-quorums` |
 | 175 | 2026-12-09 | Viewstamped Replication: Primary-Backup Consensus with Views | `2026-12-09-viewstamped-replication` |
 | 176 | 2026-12-09 | Calvin: Deterministic Transaction Ordering Instead of Two-Phase Commit | `2026-12-09-calvin-deterministic-transactions` |
+| 177 | 2026-12-10 | Raft Membership Changes: Joint Consensus and Single-Server Changes | `2026-12-10-raft-membership-changes` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
@@ -196,6 +197,7 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 2026-09-13 | Consistent Hashing (orig. `2026-08-20-consistent-hashing`) | `2026-09-13-consistent-hashing-review` | Same lesson text, fresh questions covering the naive-modulo failure mode, virtual nodes, removal behavior, and real-world users of the technique. |
 | 2026-09-21 | Database Replication (orig. `2026-08-24-database-replication`) | `2026-09-21-database-replication-review` | Same lesson text, fresh questions covering replication's purpose, semi-synchronous acking, split-brain, read-scaling rationale, and the synchronous write ordering. |
 | 2026-11-26 | Database Sharding (orig. `2026-08-21-database-sharding`) | `2026-11-26-database-sharding-review` | Same lesson text, fresh questions covering range-partition hotspots, replication vs sharding, tenant-based shard keys, scatter-gather, and the scale-up-then-shard progression. |
+| 2026-12-10 | Rate Limiting (orig. `2026-08-25-rate-limiting`) | `2026-12-10-rate-limiting-review` | Same lesson text, fresh questions covering leaky bucket for burst-intolerant downstreams, sliding window log memory cost, token bucket capacity vs long-run rate, sliding window counter weighting, and the fixed-window boundary burst. |
 
 Note: 2026-08-22 through 2026-08-25 were already filled by hand-seeded content (see `README.md`),
 so this run's topics were scheduled for 2026-08-26, the next open date, rather than colliding with

@@ -1,0 +1,71 @@
+{
+  "id": "2026-12-10-raft-membership-changes",
+  "date": "2026-12-10",
+  "title": "Raft Membership Changes: Joint Consensus and Single-Server Changes",
+  "category": "system-design",
+  "lesson": "A consensus cluster's membership is not fixed forever: machines fail permanently, get replaced, or the cluster grows from 3 to 5 nodes. The naive approach of telling every server \"the new configuration is now X\" is unsafe, because servers cannot all switch at the same instant. During the transition some servers still use the old configuration and some use the new one, and it becomes possible for a majority of the old configuration and a majority of the new configuration to be two disjoint groups. Each group could then elect its own leader for the same term, or commit different entries at the same log index, which is exactly the split-brain that consensus exists to prevent.\n\nThe original Raft paper solves this with joint consensus. The leader first appends a special configuration entry, C_old,new, to its log. While the cluster is in this joint configuration, every decision (electing a leader or committing an entry) requires separate majorities from both the old configuration and the new one. Because any decision needs agreement from a majority of C_old, it can never conflict with a decision made by C_old alone, and likewise for C_new. Once C_old,new is committed, the leader appends C_new; once that commits, the old configuration is irrelevant and servers no longer in C_new can be shut down. A detail that surprises people: in Raft a server starts using a configuration entry as soon as it is appended to its log, not when it is committed.\n\nDiego Ongaro's PhD thesis later describes a simpler alternative: change membership by only one server at a time. When you add or remove a single server, any majority of the old configuration and any majority of the new configuration must overlap in at least one server, so the two cannot make independent decisions and no joint phase is needed. Larger changes are done as a sequence of single-server changes, each committed before the next starts. This is the approach most production Raft implementations use. A subtle bug in the original single-server description was found and published in 2015; the fix is that a newly elected leader must commit an entry from its own term (typically a no-op) before it starts a membership change.\n\nA few practical issues sit on top of the core safety rule. A brand-new server has an empty log, so adding it as a voter immediately could stall commits while it catches up; implementations first add it as a non-voting member (often called a learner) that receives log entries but does not count toward quorums, and promote it once it is caught up. If the leader itself is being removed, it keeps managing the cluster until C_new is committed and then steps down. And a server that has been removed but not yet shut down may time out and start elections with higher terms, disrupting the remaining cluster; Raft's mitigation is for servers to ignore vote requests while they believe a current leader exists (often implemented via a Pre-Vote phase).",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Why is it unsafe to switch a Raft cluster directly from an old configuration to a new one by telling each server separately?",
+      "options": [
+        "Configuration entries are too large to replicate through the log",
+        "During the switch, a majority of the old config and a majority of the new config could be disjoint and elect two leaders in the same term",
+        "Followers cannot apply configuration changes, only the leader can",
+        "Raft terms reset to zero when the configuration changes"
+      ],
+      "answer": 1,
+      "explanation": "Servers switch at different times, so two non-overlapping majorities (one per configuration) could each make independent decisions, causing split-brain."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "While a Raft cluster is in the joint configuration C_old,new, committing an entry requires a majority of the old configuration and, separately, a majority of the new configuration.",
+      "answer": true,
+      "explanation": "Joint consensus requires both majorities so that no decision can conflict with one made by either configuration alone."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "A newly added server that receives replicated log entries but does not count toward election or commit quorums until it catches up is called a non-voting member or a ____.",
+      "answer": "learner",
+      "acceptable": ["learners", "non-voter", "nonvoter"],
+      "explanation": "Adding a server as a learner first lets it copy the log without slowing commits, after which it is promoted to a full voter."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order the steps of a Raft joint consensus membership change, earliest first.",
+      "items": [
+        "The leader appends C_new to its log",
+        "C_old,new is committed by majorities of both old and new configurations",
+        "Servers not in C_new can be shut down",
+        "The leader appends the joint configuration entry C_old,new",
+        "C_new is committed"
+      ],
+      "answer": [3, 1, 0, 4, 2],
+      "explanation": "The joint entry is appended and committed first, then C_new is appended and committed, and only then can removed servers be safely retired."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "Why can single-server membership changes skip the joint consensus phase?",
+      "options": [
+        "Adding or removing one server guarantees that any majority of the old config overlaps any majority of the new config",
+        "A single new server always becomes the leader, so there is only one decision-maker",
+        "Single-server changes are applied only after a full cluster restart",
+        "Raft disables elections while a single-server change is in progress"
+      ],
+      "answer": 0,
+      "explanation": "With a one-server difference the two majorities must share at least one server, so they cannot make conflicting decisions independently."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "In Raft, a server begins using a new configuration only after the configuration entry has been committed.",
+      "answer": false,
+      "explanation": "Raft servers adopt a configuration entry as soon as it is appended to their log, regardless of whether it has been committed yet."
+    }
+  ]
+}

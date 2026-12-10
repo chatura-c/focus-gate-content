@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-10-rate-limiting-review",
+  "date": "2026-12-10",
+  "title": "Rate Limiting",
+  "category": "system-design",
+  "lesson": "Rate limiting caps how many requests a client (or the system as a whole) is allowed to make in a given period. It protects a service from being overwhelmed by traffic spikes or abusive clients, enforces fair usage or per-tier quotas, and lets a system shed excess load gracefully by rejecting requests instead of degrading or falling over under uncontrolled demand.\n\nThe token bucket algorithm models a bucket that holds tokens up to some fixed capacity, refilled at a steady rate over time. Each incoming request must consume one token to proceed; if the bucket is empty, the request is rejected or delayed. Because tokens accumulate during idle periods up to the bucket's capacity, this algorithm naturally allows a short burst of traffic above the average rate — as long as enough tokens have built up — while still enforcing that average rate over the long run.\n\nThe leaky bucket algorithm is often visualized as a bucket with a small hole in the bottom: requests pour in and the bucket drains, i.e. processes requests, at a strictly constant rate regardless of how bursty the incoming traffic is. This gives a perfectly smooth output rate, which is valuable when downstream systems can't handle any burstiness at all, but it means bursts get queued (adding latency) or dropped rather than being let through the way a token bucket would allow.\n\nA third family, sliding window, addresses a specific flaw in naive fixed-window counters: a fixed window resets its count to zero at a clock boundary (e.g. every new minute), which lets a client send a full window's worth of requests right at the end of one window and another full window's worth right at the start of the next, achieving nearly double the intended rate in a short burst around the boundary. A sliding window log tracks the exact timestamp of every request and counts how many fall within the trailing window, giving an exact count at the cost of memory proportional to request volume. A sliding window counter approximates this more cheaply by combining the current window's count with a weighted fraction of the previous window's count, smoothing out the boundary problem without storing every individual timestamp.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "An API forwards requests to a downstream system that cannot tolerate any burstiness, even if that adds queuing latency. Which algorithm fits best?",
+      "options": [
+        "Token bucket",
+        "Leaky bucket",
+        "Fixed window counter",
+        "Sliding window log"
+      ],
+      "answer": 1,
+      "explanation": "The leaky bucket emits requests at a strictly constant rate, queuing or dropping bursts, which is what a burst-intolerant downstream needs."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "A sliding window log gives an exact count of requests in the trailing window, but its memory grows with request volume because it stores a timestamp per request.",
+      "answer": true,
+      "explanation": "Storing every request timestamp makes the count exact at the cost of memory proportional to traffic."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "In a token bucket, the largest burst a client can send after a long idle period is bounded by the bucket's ____.",
+      "answer": "capacity",
+      "acceptable": ["size", "bucket capacity", "max capacity", "maximum capacity"],
+      "explanation": "Tokens only accumulate up to the bucket's capacity, so that capacity caps how large a burst can be."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "A sliding window counter estimates the trailing-window request count by:",
+      "options": [
+        "Storing the timestamp of every request and counting those within the window",
+        "Combining the current window's count with a weighted fraction of the previous window's count",
+        "Resetting the counter at every clock-minute boundary",
+        "Refilling tokens at a constant rate"
+      ],
+      "answer": 1,
+      "explanation": "Weighting the previous window's count by how much of it overlaps the trailing window approximates a true sliding window without per-request timestamps."
+    },
+    {
+      "id": "q5",
+      "type": "true_false",
+      "prompt": "Over a long period, a token bucket lets a client sustain an average rate higher than its refill rate, as long as it occasionally goes idle.",
+      "answer": false,
+      "explanation": "Idle time only banks tokens up to the capacity, so bursts are allowed but the long-run average is still bounded by the refill rate."
+    },
+    {
+      "id": "q6",
+      "type": "ordering",
+      "prompt": "A fixed-window limiter allows 100 requests per minute. Order these events in the boundary-burst problem, earliest first.",
+      "items": [
+        "The counter resets to zero at the minute boundary",
+        "The client sends another 100 requests in the first second of the new window, which are also allowed",
+        "The client sends 100 requests in the last second of a window, all allowed",
+        "About 200 requests have been accepted within roughly two seconds"
+      ],
+      "answer": [2, 0, 1, 3],
+      "explanation": "A full window's allowance spent just before the reset plus another just after it lets roughly double the intended rate through in a short span."
+    }
+  ]
+}

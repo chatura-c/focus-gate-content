@@ -1258,5 +1258,19 @@
     "title": "Calvin: Deterministic Transaction Ordering Instead of Two-Phase Commit",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-10-raft-membership-changes",
+    "date": "2026-12-10",
+    "title": "Raft Membership Changes: Joint Consensus and Single-Server Changes",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-10-rate-limiting-review",
+    "date": "2026-12-10",
+    "title": "Rate Limiting",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]
