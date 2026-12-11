@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-11-group-commit",
+  "date": "2026-12-11",
+  "title": "Group Commit: Amortizing fsync Across Transactions",
+  "category": "system-design",
+  "lesson": "A database promises that once it tells you a transaction committed, the change survives a crash. With write-ahead logging that means the transaction's commit record must reach stable storage before the client is acknowledged, which requires an fsync (or equivalent) of the log file. Writing into the operating system's page cache is fast, but forcing that data to disk is not: it typically costs milliseconds on spinning disks and still a noticeable fraction of a millisecond on many SSDs. If every transaction did its own fsync, one after another, commit throughput would be capped at roughly one transaction per fsync, no matter how fast the CPU is.\n\nGroup commit removes that ceiling by letting many transactions share one fsync. Because the log is sequential, flushing it up to some position makes durable every record before that position, including commit records from other transactions. So while one flush is in progress, newly committing transactions append their records to the log buffer and wait. When the flush finishes, the next flush writes all of those waiting records at once, and every transaction whose commit record is covered is woken up and acknowledged. A common implementation is leader/follower: the first transaction to arrive becomes the leader and performs the write and fsync for the whole group, while the others simply wait for it to report that the log is durable past their position.\n\nThe tradeoff is latency versus throughput. Under load, group commit raises throughput dramatically because one fsync now pays for dozens or hundreds of commits. An individual transaction may wait slightly longer, since it may have to wait for the current flush to finish before its own batch starts. Some databases let you add a deliberate delay to collect a bigger batch: PostgreSQL's commit_delay makes a committing transaction pause briefly before flushing, but only when at least commit_siblings other transactions are active, so a lightly loaded system does not pay the delay for nothing. The key correctness rule never changes: no transaction may be acknowledged until the flush covering its commit record has completed.\n\nGroup commit is distinct from relaxing durability. PostgreSQL's synchronous_commit = off, for example, acknowledges a commit before its log record is flushed; a crash can then lose the most recently acknowledged transactions, though the database stays consistent. Group commit gives up nothing: every acknowledged transaction is durable, it just shares the disk flush with its neighbors. The same batching idea appears well beyond databases: message brokers and replicated logs batch appends before syncing or replicating them, and consensus implementations such as Raft commonly batch many client entries into a single append and disk write, for the same reason of amortizing a fixed per-flush cost.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Why does a single fsync of the write-ahead log make several transactions durable at once?",
+      "options": [
+        "Because fsync only writes the most recent record and discards the rest",
+        "Because the log is sequential, so flushing up to a position makes every earlier record durable, including other transactions' commit records",
+        "Because the database merges all the transactions into one before writing the log",
+        "Because SSDs ignore fsync and always write immediately"
+      ],
+      "answer": 1,
+      "explanation": "The log is append-only, so a flush up to offset N covers every commit record before N, no matter which transaction wrote it."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "With group commit, a database may acknowledge a transaction before the fsync covering its commit record has completed, as long as the record is in the log buffer.",
+      "answer": false,
+      "explanation": "Group commit keeps full durability: a transaction is acknowledged only after the shared flush that covers its commit record has finished."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "Under heavy concurrent load, enabling group commit typically has what effect?",
+      "options": [
+        "Higher throughput, with individual commit latency the same or slightly higher",
+        "Lower throughput but much lower latency per transaction",
+        "No change to throughput, since fsync cost is fixed",
+        "Higher throughput at the cost of possibly losing recently acknowledged transactions on a crash"
+      ],
+      "answer": 0,
+      "explanation": "One fsync is amortized over many commits, which raises throughput, while a transaction may wait a little for the current batch's flush."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order the steps of a leader/follower group commit, earliest first.",
+      "items": [
+        "The leader issues one fsync covering every buffered commit record",
+        "Several transactions append commit records to the log buffer and wait",
+        "All transactions in the batch are acknowledged to their clients",
+        "The first waiting transaction becomes the leader for the batch"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "Commit records accumulate, one transaction takes the leader role and flushes them together, and only after that flush is durable are the clients acknowledged."
+    },
+    {
+      "id": "q5",
+      "type": "fill_blank",
+      "prompt": "Group commit exists because forcing the log to stable storage with a call like ____ is expensive, so it pays to share one call across many transactions.",
+      "answer": "fsync",
+      "acceptable": ["fdatasync", "fsync()", "flush"],
+      "explanation": "The disk flush is the fixed per-commit cost that dominates commit throughput, and group commit amortizes it across a batch."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Setting PostgreSQL's synchronous_commit to off and using group commit both improve commit throughput, but only synchronous_commit = off can lose acknowledged transactions after a crash.",
+      "answer": true,
+      "explanation": "Asynchronous commit acknowledges before the log flush and can lose the latest commits, whereas group commit acknowledges only after a durable flush."
+    }
+  ]
+}

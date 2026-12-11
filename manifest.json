@@ -1272,5 +1272,19 @@
     "title": "Rate Limiting",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-11-two-phase-locking",
+    "date": "2026-12-11",
+    "title": "Two-Phase Locking (2PL): Pessimistic Serializability",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-11-group-commit",
+    "date": "2026-12-11",
+    "title": "Group Commit: Amortizing fsync Across Transactions",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

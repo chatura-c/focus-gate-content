@@ -188,6 +188,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 175 | 2026-12-09 | Viewstamped Replication: Primary-Backup Consensus with Views | `2026-12-09-viewstamped-replication` |
 | 176 | 2026-12-09 | Calvin: Deterministic Transaction Ordering Instead of Two-Phase Commit | `2026-12-09-calvin-deterministic-transactions` |
 | 177 | 2026-12-10 | Raft Membership Changes: Joint Consensus and Single-Server Changes | `2026-12-10-raft-membership-changes` |
+| 178 | 2026-12-11 | Two-Phase Locking (2PL): Pessimistic Serializability | `2026-12-11-two-phase-locking` |
+| 179 | 2026-12-11 | Group Commit: Amortizing fsync Across Transactions | `2026-12-11-group-commit` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

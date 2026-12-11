@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-11-two-phase-locking",
+  "date": "2026-12-11",
+  "title": "Two-Phase Locking (2PL): Pessimistic Serializability",
+  "category": "system-design",
+  "lesson": "Two-phase locking (2PL) is the classic way a database makes concurrent transactions behave as if they ran one at a time. Every read takes a shared (S) lock on the item and every write takes an exclusive (X) lock. Shared locks are compatible with each other, so many transactions can read the same row at once, but an exclusive lock conflicts with everything: a writer waits for all readers and other writers to finish with that item, and readers wait for the writer. Note that 2PL is about locking and has nothing to do with two-phase commit (2PC), which is an atomic-commit protocol across multiple nodes; the names are similar only because both have two phases.\n\nThe \"two phases\" are a rule about when locks may be taken and released. In the growing phase a transaction may acquire locks but not release any. The moment it releases its first lock it enters the shrinking phase, and from then on it may release locks but never acquire a new one. This single rule is enough to guarantee conflict-serializability: for any two conflicting transactions, one of them must have acquired all its locks before the other could get the contested one, which gives a consistent order you can serialize them in.\n\nBasic 2PL still has a practical hole. If T1 writes a row, releases its lock during its shrinking phase, and T2 reads that value before T1 commits, then an abort of T1 forces T2 to abort too (a cascading abort), and if T2 already committed the schedule is not even recoverable. Strict 2PL fixes this by holding all exclusive locks until the transaction commits or aborts, so nobody can see uncommitted writes. Rigorous (or strong strict) 2PL holds every lock, shared and exclusive, until the end. Real lock-based databases use the strict or rigorous forms, so in practice the shrinking phase collapses into \"release everything at commit\".\n\n2PL has well-known costs. Because transactions wait on each other's locks, deadlocks are possible: T1 holds A and wants B while T2 holds B and wants A. 2PL does not prevent this, so the database needs deadlock detection (a waits-for graph, aborting a victim) or prevention schemes such as lock timeouts or wait-die/wound-wait ordering. Locking individual rows also does not stop phantoms, where a concurrent insert adds a new row matching a query's WHERE clause; serializable lock-based engines add range locks for this, such as key-range locks in SQL Server or next-key locks in MySQL InnoDB. Finally, readers and writers block each other, which hurts read-heavy workloads; that is the main reason many systems use MVCC for reads, where readers see a snapshot and never wait on writers, while still using locks to coordinate writers.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Under two-phase locking, transaction T1 has already released a shared lock on row A. What can T1 still do?",
+      "options": [
+        "Acquire an exclusive lock on row B as long as nobody else holds it",
+        "Upgrade a different shared lock it holds to exclusive",
+        "Release its remaining locks, but not acquire any new ones",
+        "Re-acquire the shared lock on row A if it needs it again"
+      ],
+      "answer": 2,
+      "explanation": "Releasing any lock moves the transaction into the shrinking phase, after which it may only release locks, never acquire or upgrade them."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Following the two-phase locking rule guarantees that transactions can never deadlock.",
+      "answer": false,
+      "explanation": "2PL guarantees serializability, not deadlock freedom; two transactions can each hold a lock the other needs, so the database still needs deadlock detection or prevention."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "The variant of 2PL that holds all exclusive locks until commit or abort, so no transaction can read another's uncommitted writes, is called ____ 2PL.",
+      "answer": "strict",
+      "acceptable": ["strict two-phase locking", "strict 2pl"],
+      "explanation": "Strict 2PL keeps write locks until the transaction ends, which rules out dirty reads and the cascading aborts they cause."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "T1 runs SELECT * FROM orders WHERE amount > 100 twice under row-level 2PL, and between the two reads T2 inserts a new order with amount 500 and commits. What problem is this, and what fixes it?",
+      "options": [
+        "A dirty read, fixed by strict 2PL",
+        "A phantom, fixed by range or predicate locks such as next-key locks",
+        "A lost update, fixed by upgrading shared locks to exclusive",
+        "A deadlock, fixed by a waits-for graph"
+      ],
+      "answer": 1,
+      "explanation": "Row locks only cover rows that already exist, so a newly inserted matching row is a phantom; locking the key range or predicate blocks the insert."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "Order the lifecycle of a transaction under strict two-phase locking, earliest first.",
+      "items": [
+        "All exclusive locks are released together",
+        "The transaction acquires shared and exclusive locks as it reads and writes rows",
+        "The transaction begins",
+        "The transaction commits"
+      ],
+      "answer": [2, 1, 3, 0],
+      "explanation": "Locks are accumulated during the growing phase, and under strict 2PL the write locks are released only once the commit is done."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "A major reason databases pair MVCC with locking is that under plain 2PL, readers holding shared locks block writers on the same rows.",
+      "answer": true,
+      "explanation": "In 2PL shared and exclusive locks conflict, so reads and writes block each other, whereas MVCC lets readers use a snapshot without waiting on writers."
+    }
+  ]
+}
