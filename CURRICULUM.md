@@ -190,6 +190,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 177 | 2026-12-10 | Raft Membership Changes: Joint Consensus and Single-Server Changes | `2026-12-10-raft-membership-changes` |
 | 178 | 2026-12-11 | Two-Phase Locking (2PL): Pessimistic Serializability | `2026-12-11-two-phase-locking` |
 | 179 | 2026-12-11 | Group Commit: Amortizing fsync Across Transactions | `2026-12-11-group-commit` |
+| 180 | 2026-12-15 | ARIES Crash Recovery: Analysis, Redo, and Undo | `2026-12-15-aries-crash-recovery` |
+| 181 | 2026-12-15 | Shadow Paging and Copy-on-Write B-Trees | `2026-12-15-shadow-paging-cow-btrees` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

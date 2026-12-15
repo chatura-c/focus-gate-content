@@ -1286,5 +1286,19 @@
     "title": "Group Commit: Amortizing fsync Across Transactions",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-15-aries-crash-recovery",
+    "date": "2026-12-15",
+    "title": "ARIES Crash Recovery: Analysis, Redo, and Undo",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-15-shadow-paging-cow-btrees",
+    "date": "2026-12-15",
+    "title": "Shadow Paging and Copy-on-Write B-Trees",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

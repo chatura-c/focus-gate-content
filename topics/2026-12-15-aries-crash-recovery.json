@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-15-aries-crash-recovery",
+  "date": "2026-12-15",
+  "title": "ARIES Crash Recovery: Analysis, Redo, and Undo",
+  "category": "system-design",
+  "lesson": "A write-ahead log only helps if the database knows exactly how to use it after a crash. ARIES (Algorithms for Recovery and Isolation Exploiting Semantics), published by IBM researchers in the early 1990s, is the recovery design most disk-based relational engines follow in some form. It is built for the most flexible buffer policy, usually called steal/no-force. Steal means the buffer manager may write a page to disk even though an uncommitted transaction modified it, so recovery must be able to undo changes. No-force means commit does not require flushing the data pages the transaction touched, only its log records, so recovery must be able to redo changes. Steal/no-force gives the best runtime performance, and ARIES is the price paid for it at restart.\n\nTwo pieces of bookkeeping make this work. Every log record gets a log sequence number (LSN), and every data page stores a pageLSN: the LSN of the most recent log record whose change is reflected in that page. The write-ahead rule says a dirty page may only be written to disk after the log has been flushed at least up to that page's pageLSN. While running, the system also tracks a dirty page table (each dirty page and the recLSN of the first change that dirtied it) and a transaction table (active transactions and their last LSN). Periodically it writes a fuzzy checkpoint that records these two tables into the log without stopping work or flushing every page.\n\nRecovery runs in three passes. Analysis starts at the last checkpoint and scans forward to rebuild the dirty page table and transaction table as of the crash, which identifies the loser transactions (those with no commit) and the earliest recLSN, the point where redo must begin. Redo then scans forward from that point and repeats history: it reapplies every logged change, including those made by losers, skipping a record only when the page's pageLSN shows the change is already there. After redo, the database is in exactly the state it was in at the moment of the crash. Undo finally rolls back the loser transactions, processing their changes in reverse LSN order.\n\nUndo itself is logged. For every change it reverses, ARIES writes a compensation log record (CLR) describing the reversal and pointing, via an undoNextLSN, to the next record of that transaction still to be undone. CLRs are redo-only and are never themselves undone. If the system crashes again in the middle of recovery, the next restart redoes the CLRs already written and resumes undo where it left off, so the amount of undo work is bounded even across repeated crashes. The same machinery handles ordinary rollbacks of a single transaction while the system is running, which is why ARIES-style logging is common in engines such as SQL Server and DB2 and influenced many others."
+,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Why does a steal/no-force buffer policy require recovery to support both undo and redo?",
+      "options": [
+        "Steal lets uncommitted changes reach disk (needs undo), and no-force lets committed changes be missing from disk (needs redo)",
+        "Steal forces every page to disk at commit (needs redo), and no-force prevents uncommitted writes (needs undo)",
+        "Both policies only affect the log, so redo alone is enough",
+        "Steal and no-force remove the need for a log entirely"
+      ],
+      "answer": 0,
+      "explanation": "Stolen pages can carry uncommitted data that must be rolled back, and unforced pages can lack committed data that must be reapplied from the log."
+    },
+    {
+      "id": "q2",
+      "type": "ordering",
+      "prompt": "Order the passes of ARIES restart recovery.",
+      "items": [
+        "Undo: roll back loser transactions in reverse LSN order",
+        "Analysis: scan from the last checkpoint to rebuild the dirty page and transaction tables",
+        "Redo: repeat history from the earliest recLSN"
+      ],
+      "answer": [1, 2, 0],
+      "explanation": "Analysis figures out what was dirty and who lost, redo restores the exact crash-time state, and only then are losers undone."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "During the redo pass, ARIES skips log records that belong to transactions that never committed.",
+      "answer": false,
+      "explanation": "ARIES repeats history, redoing every logged change including losers' so the undo pass starts from the true crash-time state."
+    },
+    {
+      "id": "q4",
+      "type": "fill_blank",
+      "prompt": "During redo, a log record is skipped if the page's ____ is greater than or equal to the record's LSN, because the change is already on the page.",
+      "answer": "pageLSN",
+      "acceptable": ["page LSN", "page lsn", "pagelsn"],
+      "explanation": "Each page stores the LSN of the latest change it reflects, which lets redo apply changes exactly once."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "What problem do compensation log records (CLRs) solve?",
+      "options": [
+        "They let the database skip the analysis pass",
+        "They record undo actions so a crash during recovery does not cause the same changes to be undone again, bounding undo work",
+        "They replace checkpoints by storing the full dirty page table",
+        "They make the log smaller by merging redo records"
+      ],
+      "answer": 1,
+      "explanation": "CLRs are redo-only and carry an undoNextLSN, so a restart after a crash mid-undo resumes where it left off instead of reversing work twice."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Under the write-ahead rule, a dirty page can be written to disk only after the log has been flushed at least up to that page's pageLSN.",
+      "answer": true,
+      "explanation": "Flushing the log first guarantees every change on a written page has a durable log record that undo or redo can rely on."
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "2026-12-15-shadow-paging-cow-btrees",
+  "date": "2026-12-15",
+  "title": "Shadow Paging and Copy-on-Write B-Trees",
+  "category": "system-design",
+  "lesson": "Write-ahead logging is one way to make updates crash-safe: modify pages in place, but log every change first so it can be redone or undone. Shadow paging takes the opposite approach and never overwrites a live page at all. When a transaction modifies a page, the new version is written to a fresh location on disk, while the old version, the shadow, stays untouched. Until the transaction commits, the database's official state still points only at old pages, so a crash at any moment simply leaves the previous consistent state in place.\n\nIn a B-tree this becomes a copy-on-write B-tree. Changing a leaf means writing a new copy of that leaf, which means its parent must point at the new location, so the parent is copied too, and so on all the way to the root. An update therefore produces a new root that shares every untouched subtree with the old one. Commit is a single small atomic step: after the new pages are durably written, the database updates a fixed metadata location to point at the new root. LMDB, for example, keeps two meta pages and alternates between them, and on startup uses the valid one with the higher transaction ID. Copy-on-write file systems such as ZFS and btrfs use the same principle for their own metadata trees.\n\nThe benefits are real. Recovery is nearly instant, because there is no log to replay: the last committed root is by definition consistent. Readers get snapshots for free, since a reader that captured an old root sees a fully consistent tree that writers never modify, so reads need no locks. Taking a point-in-time snapshot or backup is just keeping an old root alive. This is why LMDB can offer lock-free readers alongside a single writer with a very small codebase.\n\nThe costs are why most general-purpose relational databases chose WAL instead. Every update rewrites a whole root-to-leaf path, which is significant write amplification for small random updates, though batching many changes into one transaction shares the copied upper levels. Pages end up scattered rather than laid out in key order, which hurts sequential scans on spinning disks. Old pages cannot be reused while any reader might still be looking at a snapshot that includes them, so a long-running read transaction can force the file to grow. And the system needs a free-space mechanism to track which old pages are safe to reclaim. Early IBM System R used shadow pages together with a log, and later relational engines largely moved to in-place updates with write-ahead logging."
+,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "In a copy-on-write B-tree, why does modifying a single leaf also require writing new copies of its ancestors?",
+      "options": [
+        "Because ancestors must be rebalanced after every insert",
+        "Because the leaf moves to a new location, so its parent must be rewritten to point at it, and so on up to the root",
+        "Because the write-ahead log requires every ancestor to be logged",
+        "Because readers lock the ancestors during a write"
+      ],
+      "answer": 1,
+      "explanation": "Pages are never overwritten in place, so each changed pointer forces a new copy of the page holding it, all the way up to a new root."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "After a crash, a shadow-paging database must replay a log to bring its data pages back to a consistent state.",
+      "answer": false,
+      "explanation": "The last committed root only references pages that were fully written before commit, so it is already consistent with no replay needed."
+    },
+    {
+      "id": "q3",
+      "type": "ordering",
+      "prompt": "Order the steps of committing a copy-on-write transaction, earliest first.",
+      "items": [
+        "Atomically update the metadata page to point at the new root",
+        "Write new copies of the modified leaves and their ancestor paths",
+        "Make the new pages durable on disk",
+        "Reclaim old pages once no reader still uses them"
+      ],
+      "answer": [1, 2, 0, 3],
+      "explanation": "The new tree must be fully durable before the root pointer switches, and old pages are freed only after no snapshot needs them."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "Why can a long-running read transaction cause an LMDB-style database file to keep growing?",
+      "options": [
+        "Readers write a copy of every page they read",
+        "Readers hold the write lock, forcing writers to append",
+        "Pages referenced by the reader's old snapshot cannot be reused, so writers must allocate new space",
+        "Readers disable the metadata page switch"
+      ],
+      "answer": 2,
+      "explanation": "Freed pages can only be recycled once no active snapshot references them, so an old reader pins them and new writes need fresh pages."
+    },
+    {
+      "id": "q5",
+      "type": "fill_blank",
+      "prompt": "Rewriting an entire root-to-leaf path for a small update is a form of write ____, a major cost of copy-on-write B-trees.",
+      "answer": "amplification",
+      "acceptable": ["amp"],
+      "explanation": "A single small logical change produces several full page writes, which is the main reason many engines prefer in-place updates with WAL."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "In a copy-on-write B-tree, readers can see a consistent snapshot without taking locks because writers never modify pages reachable from an already committed root.",
+      "answer": true,
+      "explanation": "Writers only create new pages, so any root a reader captured continues to describe an unchanging, consistent tree."
+    }
+  ]
+}
