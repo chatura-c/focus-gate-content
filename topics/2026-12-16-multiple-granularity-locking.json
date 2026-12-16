@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-16-multiple-granularity-locking",
+  "date": "2026-12-16",
+  "title": "Multiple-Granularity Locking: Intention Locks and Lock Escalation",
+  "category": "system-design",
+  "lesson": "A lock manager has to pick a granularity. Locking individual rows gives the most concurrency, since two transactions touching different rows never block each other, but a transaction that scans a million-row table would need a million lock entries. Locking whole tables is cheap to manage but serializes every writer on that table. Real databases want both: fine-grained locks for small transactions and coarse locks for big ones. Multiple-granularity locking, described by Jim Gray and colleagues in the mid-1970s, makes this work by arranging lockable objects in a hierarchy (for example database, then table, then page, then row) and letting a transaction lock at whichever level suits it.\n\nThe difficulty is conflict detection across levels. If transaction A holds an exclusive lock on row 42 and transaction B asks for a shared lock on the whole table, B must not get it, but the lock manager should not have to inspect every row lock in the table to find that out. The fix is intention locks. Before locking anything at a lower level, a transaction places an intention lock on every ancestor: IS (intention shared) signals 'I will hold S locks somewhere below', and IX (intention exclusive) signals 'I will hold X locks somewhere below'. There is also SIX (shared + intention exclusive), which means 'I am reading this whole subtree and will update a few items within it', the typical mode for a scan that modifies some of the rows it reads. In the example, A would hold IX on the table before taking X on row 42, so B's request for S on the table conflicts directly with A's IX at the table level and B waits, with no row-level search needed.\n\nThe compatibility rules follow from what each mode promises. IS is compatible with everything except X. IX is compatible with IS and IX (two transactions can both intend to write different rows of the same table) but not with S, SIX, or X, since a whole-table read cannot coexist with writes somewhere inside it. S is compatible with IS and S. SIX is compatible only with IS. X is compatible with nothing. The acquisition protocol is: lock from the root downward, hold IS or IX on a parent before taking S or IS on a child, hold IX or SIX on a parent before taking X, IX, or SIX on a child, and release locks bottom-up (or all at commit under strict two-phase locking).\n\nThe hierarchy also enables lock escalation. When one transaction accumulates too many fine-grained locks on the same object, the lock manager can replace them with a single coarser lock, for example trading thousands of row X locks for one table X lock, to cap the memory used by the lock table. SQL Server, Db2, and others escalate automatically once a threshold is crossed. The tradeoff is that escalation suddenly reduces concurrency: other transactions that were happily working on other rows of that table may now block, which is a classic cause of unexpected blocking and even deadlocks under load. Engines typically expose settings to tune or disable escalation for tables where that matters.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Transaction A holds X on a single row of the orders table. Transaction B requests S on the entire orders table. How does the lock manager detect the conflict without scanning every row lock?",
+      "options": [
+        "It doesn't; B's table lock is granted and row locks are checked lazily at read time",
+        "A holds IX on the orders table, which is incompatible with B's requested S at the table level",
+        "B's S lock is automatically downgraded to IS, which is compatible with A",
+        "The lock manager escalates A's row lock to a table X lock first"
+      ],
+      "answer": 1,
+      "explanation": "A had to take IX on the table before its row X lock, so the conflict is visible directly at the table level where IX and S are incompatible."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Two transactions can both hold IX on the same table at the same time.",
+      "answer": true,
+      "explanation": "IX only signals intent to write somewhere below, and two writers on different rows of a table are fine, so IX is compatible with IX; actual row conflicts are caught at the row level."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "A transaction that wants to read an entire table while updating a few of its rows takes the ____ lock mode on the table.",
+      "answer": "SIX",
+      "acceptable": ["shared intention exclusive", "shared + intention exclusive", "shared and intention exclusive"],
+      "explanation": "SIX combines a shared lock on the whole subtree with intent to take X locks on individual children it modifies."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order the lock acquisitions a transaction performs to update one row, earliest first.",
+      "items": [
+        "X lock on the row",
+        "IX lock on the database",
+        "IX lock on the page containing the row",
+        "IX lock on the table"
+      ],
+      "answer": [1, 3, 2, 0],
+      "explanation": "Locks are acquired root-to-leaf, with intention locks on every ancestor before the actual X lock on the row."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "Which requested lock mode is compatible with an S lock already held by another transaction on the same table?",
+      "options": [
+        "IX",
+        "SIX",
+        "IS",
+        "X"
+      ],
+      "answer": 2,
+      "explanation": "IS only intends to read below, which never conflicts with a whole-table read, whereas IX, SIX, and X all imply writes the S holder must not see happen."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Lock escalation increases concurrency because it reduces the number of entries the lock manager must track.",
+      "answer": false,
+      "explanation": "Escalation saves lock-table memory but reduces concurrency, since one coarse lock now blocks other transactions that would only have touched different rows."
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "2026-12-16-buffer-pool-management",
+  "date": "2026-12-16",
+  "title": "Buffer Pool Management: Page Caching, Replacement, and Dirty-Page Flushing",
+  "category": "system-design",
+  "lesson": "A disk-based database never reads or writes individual rows on disk; it moves fixed-size pages (commonly 8 KB or 16 KB) between storage and a region of memory called the buffer pool. The buffer pool is an array of frames, each able to hold one page, plus a page table that maps a page ID to the frame currently holding it. When a query needs a page, the engine looks it up in the page table: on a hit it uses the in-memory copy, on a miss it picks a frame, reads the page from disk into it, and records the mapping. Each frame also carries a pin count (how many threads are currently using the page, so it must not be evicted) and a dirty flag (whether the in-memory copy has been modified and differs from disk).\n\nWhen the pool is full and a miss occurs, the engine must choose a victim frame to evict: it must be unpinned, and if it is dirty it has to be written back to disk first. Plain LRU is the obvious policy, but maintaining an exact recency list on every page access is costly under concurrency, so many engines use the clock (second-chance) algorithm instead: each frame has a reference bit that is set on access, and a 'clock hand' sweeps the frames, clearing set bits and evicting the first frame it finds with the bit already clear. PostgreSQL uses a variant of this clock sweep with a small usage counter per buffer rather than a single bit, so frequently used pages survive several sweeps.\n\nNaive LRU has a well-known weakness called sequential flooding: one large table scan touches many pages exactly once, and each of them becomes the 'most recently used', pushing out the genuinely hot pages that other queries depend on. Engines defend against this in different ways. InnoDB splits its LRU list into a 'young' and an 'old' sublist and inserts newly read pages at the midpoint (the head of the old sublist, about 3/8 of the way from the tail by default), promoting them to the young end only if they are accessed again later; a one-off scan therefore churns only the old portion. Other approaches include LRU-K, which ranks pages by the time of their K-th most recent access instead of just the last one, and giving large scans a small private ring of buffers so they cannot evict the shared pool.\n\nDirty pages are where the buffer pool meets recovery. Under the write-ahead logging rule, a dirty page may only be written to disk after the log has been flushed past that page's latest change (its pageLSN). Rather than waiting for eviction to force a slow synchronous write on the query path, engines run background writer or page-cleaner threads that flush dirty pages ahead of time, and checkpoints that bound how much log must be replayed after a crash. This control over what gets evicted and when it is written is also the main reason databases manage their own buffer pool rather than relying on the operating system's page cache or mmap: the OS does not know the WAL ordering constraints, may evict or write back pages at inconvenient times, and caching the same page in both the OS cache and the database's own pool (double buffering) wastes memory, which is why engines often open data files with direct I/O.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A buffer pool frame has a pin count of 2 and its dirty flag set. What can the replacement policy do with it right now?",
+      "options": [
+        "Evict it immediately without writing it, since the log can redo the change",
+        "Write it to disk and then evict it",
+        "Nothing: a pinned page is in use and cannot be chosen as a victim",
+        "Evict it only if its reference bit is clear"
+      ],
+      "answer": 2,
+      "explanation": "A non-zero pin count means threads are actively using the page, so it is ineligible for eviction regardless of its dirty or reference state."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Under plain LRU, a single large sequential table scan can evict hot pages that many other queries are repeatedly using.",
+      "answer": true,
+      "explanation": "Each scanned page becomes most-recently-used once, so a big scan pushes the genuinely hot pages to the LRU tail and out of the pool, a problem called sequential flooding."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "The replacement algorithm that sweeps a 'hand' over frames, clearing each frame's reference bit and evicting the first frame whose bit is already clear, is called the ____ algorithm.",
+      "answer": "clock",
+      "acceptable": ["second-chance", "second chance", "clock sweep", "clock-sweep"],
+      "explanation": "Clock (second-chance) approximates LRU cheaply by giving recently referenced frames one extra pass before they become eviction candidates."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "A query misses in a full buffer pool and the chosen victim frame is dirty. Order the steps, earliest first.",
+      "items": [
+        "Read the requested page from disk into the freed frame",
+        "Ensure the log is flushed at least up to the victim page's pageLSN",
+        "Pick an unpinned victim frame using the replacement policy",
+        "Update the page table to map the new page ID to the frame",
+        "Write the dirty victim page back to disk"
+      ],
+      "answer": [2, 1, 4, 0, 3],
+      "explanation": "The victim is chosen first, the WAL rule requires its log records be durable before the page itself is written, and only then can the frame be reused and remapped."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "Why does InnoDB insert newly read pages at the midpoint of its LRU list rather than at the head?",
+      "options": [
+        "So that pages read once by a scan age out of the 'old' sublist without displacing frequently used 'young' pages",
+        "So that dirty pages are flushed in the order they were read",
+        "Because midpoint insertion lets it skip write-ahead logging for read-only pages",
+        "Because the head of the list is reserved for pinned pages"
+      ],
+      "answer": 0,
+      "explanation": "Pages only move to the young end on a later re-access, so a one-off scan churns the old sublist and leaves the hot working set intact."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "A key reason databases manage their own buffer pool instead of relying on the OS page cache is that the OS doesn't know the write-ahead logging constraint on when a dirty page may be written.",
+      "answer": true,
+      "explanation": "The OS may write back or evict pages whenever it chooses, while the database must ensure the log reaches disk before the data page and wants control over eviction and flush timing."
+    }
+  ]
+}

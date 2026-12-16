@@ -1300,5 +1300,19 @@
     "title": "Shadow Paging and Copy-on-Write B-Trees",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-16-buffer-pool-management",
+    "date": "2026-12-16",
+    "title": "Buffer Pool Management: Page Caching, Replacement, and Dirty-Page Flushing",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-16-multiple-granularity-locking",
+    "date": "2026-12-16",
+    "title": "Multiple-Granularity Locking: Intention Locks and Lock Escalation",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

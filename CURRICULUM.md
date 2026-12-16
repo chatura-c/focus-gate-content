@@ -192,6 +192,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 179 | 2026-12-11 | Group Commit: Amortizing fsync Across Transactions | `2026-12-11-group-commit` |
 | 180 | 2026-12-15 | ARIES Crash Recovery: Analysis, Redo, and Undo | `2026-12-15-aries-crash-recovery` |
 | 181 | 2026-12-15 | Shadow Paging and Copy-on-Write B-Trees | `2026-12-15-shadow-paging-cow-btrees` |
+| 182 | 2026-12-16 | Buffer Pool Management: Page Caching, Replacement, and Dirty-Page Flushing | `2026-12-16-buffer-pool-management` |
+| 183 | 2026-12-16 | Multiple-Granularity Locking: Intention Locks and Lock Escalation | `2026-12-16-multiple-granularity-locking` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
