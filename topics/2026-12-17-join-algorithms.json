@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-17-join-algorithms",
+  "date": "2026-12-17",
+  "title": "Join Algorithms: Nested Loop, Hash Join, and Sort-Merge Join",
+  "category": "system-design",
+  "lesson": "A relational join combines rows from two inputs whose join keys match, and the database's query optimizer chooses among a small family of physical algorithms to execute it. Which one wins depends on input sizes, available memory, existing indexes, whether the inputs are already sorted, and what kind of join predicate is used. Understanding these three families explains most of what you see in an EXPLAIN plan and why the same SQL can run in milliseconds or minutes depending on data shape.\n\nThe simplest is the nested loop join: for every row of the outer input, scan the inner input and emit pairs that satisfy the predicate. Its cost grows with the product of the two input sizes, which is terrible for two large tables, but it has two real strengths. It works for any predicate at all (inequalities, LIKE, arbitrary expressions), and it is excellent when the outer side is small and the inner side has an index on the join column; this index nested loop join turns each inner scan into a cheap index lookup. A block nested loop variant reduces I/O by loading a chunk of outer rows into memory and scanning the inner input once per chunk instead of once per row.\n\nThe hash join is the workhorse for large equi-joins. In the build phase it reads the smaller input and builds an in-memory hash table keyed on the join column; in the probe phase it streams the larger input, hashing each row's key and looking up matches. Each input is read once, so the cost is roughly linear in the input sizes. The catch is that hashing only finds exact matches, so a hash join can only evaluate equality predicates. When the build side does not fit in memory, a grace (partitioned) hash join first hashes both inputs into the same number of partitions on disk, so matching keys always land in corresponding partitions, then joins each partition pair separately in memory.\n\nThe sort-merge join sorts both inputs on the join key and then walks them in lockstep like merging two sorted lists, advancing whichever side has the smaller key and emitting matches when keys are equal. Sorting is the expensive part, so this algorithm shines when the inputs already arrive sorted, for example from a B-tree index scan or an earlier sort, or when the query needs its output ordered by the join key anyway. Its merge phase reads each input once, it handles very large inputs gracefully with external sorting, and, unlike hashing, sorted order can also support some range-style join conditions. Optimizers estimate the cost of each option from table statistics, which is why stale statistics can lead to a disastrous choice such as a nested loop over two tables that turned out to be huge.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A query joins two large tables on `a.created_at < b.created_at` with no other conditions. Which join algorithm can the engine NOT use for this predicate?",
+      "options": [
+        "Nested loop join",
+        "Block nested loop join",
+        "Hash join",
+        "Any of these can be used"
+      ],
+      "answer": 2,
+      "explanation": "A hash table only finds rows whose keys are exactly equal, so hash joins are limited to equality predicates while nested loops can evaluate any condition."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "In a hash join, the phase that reads the smaller input and constructs the in-memory hash table is called the ____ phase.",
+      "answer": "build",
+      "acceptable": ["build phase", "building"],
+      "explanation": "The build phase creates the hash table from one input, and the probe phase then streams the other input through it looking for matches."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "An index nested loop join can be a very good plan when the outer input is small and the inner table has an index on the join column.",
+      "answer": true,
+      "explanation": "Each outer row becomes one cheap index lookup on the inner table, so total work scales with the small outer side rather than the product of both sizes."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order the steps of a grace (partitioned) hash join, earliest first.",
+      "items": [
+        "Build an in-memory hash table from one partition of the build input",
+        "Hash-partition both inputs on the join key and write the partitions to disk",
+        "Probe that hash table with the matching partition of the other input",
+        "Repeat for the next pair of partitions until all are joined"
+      ],
+      "answer": [1, 0, 2, 3],
+      "explanation": "Partitioning both inputs with the same hash function guarantees matching keys land in corresponding partitions, which are then joined one pair at a time in memory."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "When is a sort-merge join most likely to beat a hash join?",
+      "options": [
+        "When one input is tiny and has no index",
+        "When both inputs already arrive sorted on the join key, such as from B-tree index scans",
+        "When the join predicate is an arbitrary function call",
+        "When there is plenty of memory and neither input is sorted"
+      ],
+      "answer": 1,
+      "explanation": "Sorting is the expensive part of a sort-merge join, so when inputs are already ordered only the cheap single-pass merge remains."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "In a hash join, the optimizer should normally pick the larger input as the build side so the probe phase has fewer rows to process.",
+      "answer": false,
+      "explanation": "The build side must be held in a hash table, so the smaller input is chosen to fit in memory while the larger input is streamed through as the probe side."
+    }
+  ]
+}

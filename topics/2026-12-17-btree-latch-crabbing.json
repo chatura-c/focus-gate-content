@@ -1,0 +1,71 @@
+{
+  "id": "2026-12-17-btree-latch-crabbing",
+  "date": "2026-12-17",
+  "title": "B-Tree Concurrency: Latch Crabbing and B-link Trees",
+  "category": "system-design",
+  "lesson": "Transaction locks protect logical data such as rows and tables for the duration of a transaction, but a database also has to protect its in-memory data structures from being corrupted by threads touching them at the same moment. That job belongs to latches: lightweight reader-writer mutexes held only for the few microseconds a thread needs to read or modify a page. Latches have no deadlock detector behind them, so engines avoid latch deadlocks by discipline, typically by always acquiring latches in a fixed order such as top-down through a B-tree. The hard question is how to let many threads search and modify one B-tree concurrently without latching the whole tree.\n\nThe classic answer is latch crabbing (also called lock coupling), named for the way a crab moves by gripping with one leg before releasing another. A thread latches the root, then latches the child it needs, and only then decides whether it can release the parent. For a search, it can release the parent as soon as the child is latched, because reads never change the structure. For an insert or delete, it may release all latches held on ancestors only once it reaches a 'safe' node: one that will not split or merge as a result of this operation. For an insert, a node is safe if it is not full; for a delete, it is safe if it is more than half full. If the child is unsafe, the thread keeps the ancestors' write latches, because a split or merge might propagate upward into them.\n\nThe weakness of this pessimistic approach is that every writer starts by taking a write latch on the root, which serializes all modifications at the top of the tree even though the vast majority of inserts never split anything above the leaf. A common optimization is to be optimistic: descend with read latches as a search would, take a write latch only on the leaf, and if the leaf turns out to be safe, do the update there. Only if the leaf is unsafe does the thread release everything and restart from the root using the pessimistic write-latching protocol. Because splits are rare, the restart cost is paid rarely while the root stays almost always shared.\n\nA different design, the B-link tree proposed by Lehman and Yao, adds a right-sibling pointer and a 'high key' (the upper bound of keys the node covers) to every node. When a node splits, the new right half is linked in before the parent is updated, so for a brief moment the parent points to a node that no longer covers all the keys it once did. A reader that lands there notices the search key is above the node's high key and simply follows the right link to the sibling. This lets threads release a node's latch before latching the next one and lets splits proceed one level at a time, which greatly reduces latch contention; PostgreSQL's B-tree implementation is based on this design.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "What is the key difference between a latch and a transaction lock in a database engine?",
+      "options": [
+        "Latches protect logical rows for the whole transaction; locks protect pages for microseconds",
+        "Latches protect in-memory data structures for a short critical section; locks protect logical data for the transaction's duration",
+        "Latches are only used by read-only transactions",
+        "Latches are managed by a deadlock detector while locks are not"
+      ],
+      "answer": 1,
+      "explanation": "Latches are short-lived mutexes guarding physical structures like B-tree pages, while locks guard logical database objects and are held according to the transaction's concurrency-control protocol."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "In latch crabbing, a node that will not split or merge as a result of the current insert or delete, allowing ancestor latches to be released, is called a ____ node.",
+      "answer": "safe",
+      "acceptable": ["safe node"],
+      "explanation": "Once the thread reaches a safe node, no structural change can propagate above it, so latches on the ancestors are no longer needed."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "During a read-only search with latch crabbing, a thread may release the parent's latch as soon as it has latched the child.",
+      "answer": true,
+      "explanation": "Searches never modify the tree's structure, so once the child is safely latched there is no reason to keep holding the parent."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order the steps of the optimistic B-tree insert protocol when the target leaf turns out to be full, earliest first.",
+      "items": [
+        "Restart from the root, taking write latches pessimistically",
+        "Descend from the root taking read latches, crabbing down level by level",
+        "Discover the leaf is unsafe because the insert would cause a split",
+        "Take a write latch on the target leaf",
+        "Release all latches held"
+      ],
+      "answer": [1, 3, 2, 4, 0],
+      "explanation": "The optimistic pass descends with read latches and write-latches only the leaf; finding it unsafe forces the thread to drop everything and redo the descent with write latches."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "In a B-link tree, a reader arrives at a node whose high key is lower than the key it is searching for, because a concurrent split just moved that key range. What does it do?",
+      "options": [
+        "Abort the search and restart from the root",
+        "Wait for the parent to be updated with the new separator key",
+        "Follow the node's right-sibling link to reach the node that now covers the key",
+        "Report that the key does not exist"
+      ],
+      "answer": 2,
+      "explanation": "Lehman and Yao's right links and high keys let a reader recover from a concurrent split by moving right, without restarting or holding the parent's latch."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "In pessimistic latch crabbing, an insert into a node that is not full must still keep the write latches on all of its ancestors until the insert finishes.",
+      "answer": false,
+      "explanation": "A non-full node cannot split on insert, so it is safe and the thread can release all ancestor latches as soon as it holds that node's latch."
+    }
+  ]
+}

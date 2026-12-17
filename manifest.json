@@ -1314,5 +1314,19 @@
     "title": "Multiple-Granularity Locking: Intention Locks and Lock Escalation",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-17-join-algorithms",
+    "date": "2026-12-17",
+    "title": "Join Algorithms: Nested Loop, Hash Join, and Sort-Merge Join",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-17-btree-latch-crabbing",
+    "date": "2026-12-17",
+    "title": "B-Tree Concurrency: Latch Crabbing and B-link Trees",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

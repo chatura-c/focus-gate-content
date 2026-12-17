@@ -194,6 +194,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 181 | 2026-12-15 | Shadow Paging and Copy-on-Write B-Trees | `2026-12-15-shadow-paging-cow-btrees` |
 | 182 | 2026-12-16 | Buffer Pool Management: Page Caching, Replacement, and Dirty-Page Flushing | `2026-12-16-buffer-pool-management` |
 | 183 | 2026-12-16 | Multiple-Granularity Locking: Intention Locks and Lock Escalation | `2026-12-16-multiple-granularity-locking` |
+| 184 | 2026-12-17 | Join Algorithms: Nested Loop, Hash Join, and Sort-Merge Join | `2026-12-17-join-algorithms` |
+| 185 | 2026-12-17 | B-Tree Concurrency: Latch Crabbing and B-link Trees | `2026-12-17-btree-latch-crabbing` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
