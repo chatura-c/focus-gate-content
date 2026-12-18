@@ -1,0 +1,69 @@
+{
+  "id": "2026-12-18-query-execution-models",
+  "date": "2026-12-18",
+  "title": "Query Execution Models: Volcano Iterators, Vectorization, and Compiled Queries",
+  "category": "system-design",
+  "lesson": "Once the optimizer picks a plan, the execution engine has to actually move rows through the tree of operators: scans, filters, joins, aggregations, sorts. How it does that is the execution model, and it has a large effect on CPU efficiency, especially once data fits in memory and disk I/O stops being the bottleneck. There are three main designs: tuple-at-a-time iteration, vectorized (batch) execution, and query compilation.\n\nThe classic design is the Volcano or iterator model, described by Goetz Graefe in the early 1990s and still used by many row-oriented databases. Every operator implements the same small interface, typically open(), next(), and close(). Calling next() on the root asks its child for a row, which asks its child, and so on down to a scan; each call returns a single tuple. This is elegant: operators compose freely, and rows stream (pipeline) through filters and projections without being materialized. Some operators are pipeline breakers, though: a sort, the build side of a hash join, or a hash aggregation must consume all of their input before they can emit their first output row. The weakness of the iterator model is CPU overhead. Every tuple pays for a chain of virtual function calls and per-row interpretation of expressions, which on modern CPUs means poor instruction cache use, many branch mispredictions, and little opportunity for SIMD. When data lived on spinning disks this cost was hidden; in memory it can dominate.\n\nVectorized execution, pioneered by MonetDB/X100 (which became VectorWise) and used in engines like DuckDB and many analytical databases, keeps the pull-based operator tree but has next() return a batch of values, often on the order of a thousand, stored in column-oriented arrays. A filter now runs a tight loop over an array of integers instead of being called once per row, amortizing the per-call overhead over the whole batch, keeping data in CPU cache, and letting the compiler or hand-written kernels use SIMD instructions. Batch sizes are chosen to be large enough to amortize overhead but small enough that the vectors stay in cache. This pairs naturally with columnar storage, since a scan can hand a column chunk straight to an operator.\n\nThe third approach is query compilation, popularized by the HyPer system: instead of interpreting a plan tree, the engine generates specialized code (for example via LLVM) for each query. It fuses all operators within a pipeline (from one pipeline breaker to the next) into a single loop that pushes each tuple through filters and projections and into a hash table while keeping its values in CPU registers. This produces code close to what a programmer would hand-write for that exact query, but compilation adds latency before execution starts, which can outweigh the benefit for short queries, and generated code is harder to debug and profile. Real systems often mix ideas, for example compiling only hot expressions or interpreting cheap queries. The broad tradeoff: iterators are the simplest and most flexible, vectorization gets much of the speedup while keeping an interpreter that is easy to maintain, and compilation squeezes out the most per-tuple efficiency at the cost of complexity and startup time.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "What is the main reason the tuple-at-a-time Volcano model becomes a bottleneck for in-memory analytical queries?",
+      "options": [
+        "It cannot pipeline rows between operators, so everything is materialized",
+        "Each row pays per-call overhead (virtual calls, interpretation, branches) that dominates when there's no disk I/O to hide it",
+        "It requires all tables to be stored in columnar format",
+        "It only supports nested loop joins"
+      ],
+      "answer": 1,
+      "explanation": "Per-tuple function call and interpretation overhead was hidden by slow disks, but becomes the dominant cost once data is in memory."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "In the iterator model, a hash join can emit its first output row before it has finished reading its build-side input.",
+      "answer": false,
+      "explanation": "The build side is a pipeline breaker: the hash table must be complete before probing can produce correct output."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "In the Volcano model, each operator exposes open(), ____(), and close(), and the parent calls the middle one repeatedly to pull rows.",
+      "answer": "next",
+      "acceptable": ["next()", "getnext", "get_next"],
+      "explanation": "Each next() call pulls one tuple up from the child operator, which recursively pulls from its own children."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "Why do vectorized engines typically use batches of around a thousand values rather than an entire table column at once?",
+      "options": [
+        "Larger batches would violate SQL semantics",
+        "Batches must exactly match the disk page size",
+        "Batches should be big enough to amortize per-call overhead but small enough to stay in CPU cache",
+        "SIMD instructions can only process a thousand values at a time"
+      ],
+      "answer": 2,
+      "explanation": "The batch size balances amortizing interpretation overhead against keeping the working set in cache, which materializing whole columns would blow out."
+    },
+    {
+      "id": "q5",
+      "type": "true_false",
+      "prompt": "Compiling each query to native code can be slower overall than interpreting it for short, cheap queries, because code generation itself adds latency before execution starts.",
+      "answer": true,
+      "explanation": "Compilation time is an upfront cost that only pays off when the query does enough work to amortize it."
+    },
+    {
+      "id": "q6",
+      "type": "ordering",
+      "prompt": "Order these execution models from least to most per-tuple CPU efficiency in a typical in-memory analytical workload.",
+      "items": [
+        "Data-centric compiled code that fuses a pipeline into one register-resident loop",
+        "Volcano tuple-at-a-time iteration",
+        "Vectorized batch-at-a-time execution"
+      ],
+      "answer": [1, 2, 0],
+      "explanation": "Iterators pay overhead per tuple, vectorization amortizes it per batch, and fused compiled code removes most interpretation overhead entirely."
+    }
+  ]
+}

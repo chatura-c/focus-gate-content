@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-18-cost-based-query-optimization",
+  "date": "2026-12-18",
+  "title": "Cost-Based Query Optimization: Cardinality Estimation and Join Ordering",
+  "category": "system-design",
+  "lesson": "SQL is declarative: a query says what rows you want, not how to get them. Between parsing and execution sits the query optimizer, which considers many equivalent physical plans (which index to use, which join algorithm, which order to join tables in) and picks the one with the lowest estimated cost. Most production databases descend from the cost-based design introduced by IBM's System R in the late 1970s (often called the Selinger optimizer): enumerate candidate plans, estimate the cost of each using statistics about the data, and choose the cheapest. The cost model is a rough proxy for I/O and CPU work, and nearly every input to it is an estimate of how many rows flow out of each operator, called cardinality.\n\nCardinality estimates come from statistics the database collects with commands like ANALYZE: table row counts, the number of distinct values (NDV) per column, the most common values, and histograms describing how values are distributed. Under a uniformity assumption, an equality predicate like `status = 'shipped'` is estimated to keep about 1/NDV of the rows; histograms and most-common-value lists refine this for skewed columns. For a combination of predicates, optimizers typically assume the columns are independent and multiply their selectivities. That assumption is the source of many bad plans: for correlated columns like `city = 'Paris' AND country = 'France'`, multiplying selectivities badly underestimates the true row count. Some systems let you declare multi-column statistics (PostgreSQL's CREATE STATISTICS, for example) to fix exactly this.\n\nJoin ordering is where estimation errors hurt most. Joining tables A, B, C, D can be done in many orders, and the intermediate result sizes can differ by orders of magnitude depending on which join happens first; the general rule is to apply the most selective joins and filters early so intermediates stay small. The number of possible orders grows factorially with the number of tables, so System R used dynamic programming: find the best plan for every subset of tables, building larger subsets from the best plans of smaller ones, and (classically) restricting the search to left-deep trees. It also tracked 'interesting orders', keeping a slightly more expensive sub-plan if its output is already sorted in a way a later merge join or ORDER BY can exploit. For very large joins even dynamic programming becomes too expensive, so systems fall back to heuristics or randomized search; PostgreSQL switches to a genetic algorithm (GEQO) once the number of joined relations crosses a configurable threshold.\n\nThe practical lesson is that estimation errors compound: a 10x underestimate on one filter feeds into every join above it, and a few layers up the optimizer may believe an intermediate has 50 rows when it really has 5 million, leading it to pick a nested loop join where a hash join was needed. When a query is unexpectedly slow, compare the estimated row counts in EXPLAIN against the actual counts from EXPLAIN ANALYZE; the lowest operator where they diverge wildly is usually the root cause. Common fixes are refreshing stale statistics, increasing histogram resolution for skewed columns, adding multi-column statistics for correlated predicates, or rewriting the query so the optimizer has less to guess.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A query filters on `city = 'Paris' AND country = 'France'`. With only single-column statistics, what is the optimizer most likely to get wrong?",
+      "options": [
+        "It overestimates the row count because it double-counts matches",
+        "It underestimates the row count because it assumes the two predicates are independent",
+        "It cannot use either column's statistics and falls back to guessing 50%",
+        "Nothing — equality predicates are always estimated exactly"
+      ],
+      "answer": 1,
+      "explanation": "Multiplying the two selectivities assumes independence, but nearly every Paris row is also a France row, so the true count is far higher than the product suggests."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "A cardinality estimation error on a filter near the bottom of a plan tends to stay contained to that one operator and rarely affects the join choices made above it.",
+      "answer": false,
+      "explanation": "Each operator's estimate feeds the ones above it, so errors compound through joins and can flip the optimizer's choice of join algorithm and join order."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "Under a uniformity assumption, an equality predicate on a column is estimated to keep about 1 / ____ of the table's rows (give the abbreviation for the statistic).",
+      "answer": "NDV",
+      "acceptable": ["number of distinct values", "distinct values", "n_distinct"],
+      "explanation": "If values are spread evenly across NDV distinct values, each value accounts for roughly 1/NDV of the rows."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "Why did the System R optimizer sometimes keep a sub-plan that was not the cheapest for its set of tables?",
+      "options": [
+        "Its output was sorted in an 'interesting order' that a later merge join or ORDER BY could reuse",
+        "It used fewer indexes, which reduces lock contention",
+        "It produced fewer distinct values, which improves histogram accuracy",
+        "Dynamic programming requires keeping every sub-plan regardless of cost"
+      ],
+      "answer": 0,
+      "explanation": "A slightly costlier sub-plan that already produces sorted output can make the overall plan cheaper by avoiding a later sort."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "Order these steps for diagnosing a slow query caused by a bad plan, first to last.",
+      "items": [
+        "Refresh or extend statistics on the culprit columns (e.g. ANALYZE, multi-column stats)",
+        "Find the lowest operator where estimated and actual rows diverge sharply",
+        "Re-run EXPLAIN ANALYZE and confirm the plan and timing changed",
+        "Run EXPLAIN ANALYZE to get estimated vs actual row counts per operator"
+      ],
+      "answer": [3, 1, 0, 2],
+      "explanation": "You first gather estimated-vs-actual counts, locate where the estimate first goes wrong, fix the statistics behind it, and then verify the new plan."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Because the number of possible join orders grows factorially, some optimizers abandon exhaustive dynamic programming for large joins; PostgreSQL, for example, switches to a genetic search (GEQO) past a threshold number of relations.",
+      "answer": true,
+      "explanation": "Exhaustive enumeration becomes too expensive as the table count grows, so systems switch to heuristic or randomized search for very large joins."
+    }
+  ]
+}

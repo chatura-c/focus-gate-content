@@ -1328,5 +1328,19 @@
     "title": "B-Tree Concurrency: Latch Crabbing and B-link Trees",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-18-cost-based-query-optimization",
+    "date": "2026-12-18",
+    "title": "Cost-Based Query Optimization: Cardinality Estimation and Join Ordering",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-18-query-execution-models",
+    "date": "2026-12-18",
+    "title": "Query Execution Models: Volcano Iterators, Vectorization, and Compiled Queries",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

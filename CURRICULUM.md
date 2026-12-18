@@ -196,6 +196,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 183 | 2026-12-16 | Multiple-Granularity Locking: Intention Locks and Lock Escalation | `2026-12-16-multiple-granularity-locking` |
 | 184 | 2026-12-17 | Join Algorithms: Nested Loop, Hash Join, and Sort-Merge Join | `2026-12-17-join-algorithms` |
 | 185 | 2026-12-17 | B-Tree Concurrency: Latch Crabbing and B-link Trees | `2026-12-17-btree-latch-crabbing` |
+| 186 | 2026-12-18 | Cost-Based Query Optimization: Cardinality Estimation and Join Ordering | `2026-12-18-cost-based-query-optimization` |
+| 187 | 2026-12-18 | Query Execution Models: Volcano Iterators, Vectorization, and Compiled Queries | `2026-12-18-query-execution-models` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
