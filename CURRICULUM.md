@@ -198,6 +198,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 185 | 2026-12-17 | B-Tree Concurrency: Latch Crabbing and B-link Trees | `2026-12-17-btree-latch-crabbing` |
 | 186 | 2026-12-18 | Cost-Based Query Optimization: Cardinality Estimation and Join Ordering | `2026-12-18-cost-based-query-optimization` |
 | 187 | 2026-12-18 | Query Execution Models: Volcano Iterators, Vectorization, and Compiled Queries | `2026-12-18-query-execution-models` |
+| 188 | 2026-12-19 | Serializable Snapshot Isolation (SSI): Detecting Dangerous rw-Antidependencies | `2026-12-19-serializable-snapshot-isolation` |
+| 189 | 2026-12-19 | MVCC Version Storage and Garbage Collection: Heap Versions, Undo Logs, and Vacuum | `2026-12-19-mvcc-version-storage-gc` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

@@ -1342,5 +1342,19 @@
     "title": "Query Execution Models: Volcano Iterators, Vectorization, and Compiled Queries",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-19-serializable-snapshot-isolation",
+    "date": "2026-12-19",
+    "title": "Serializable Snapshot Isolation (SSI): Detecting Dangerous rw-Antidependencies",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-19-mvcc-version-storage-gc",
+    "date": "2026-12-19",
+    "title": "MVCC Version Storage and Garbage Collection: Heap Versions, Undo Logs, and Vacuum",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

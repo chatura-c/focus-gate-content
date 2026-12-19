@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-19-serializable-snapshot-isolation",
+  "date": "2026-12-19",
+  "title": "Serializable Snapshot Isolation (SSI): Detecting Dangerous rw-Antidependencies",
+  "category": "system-design",
+  "lesson": "Snapshot isolation (SI) gives every transaction a consistent snapshot and lets readers and writers run without blocking each other, but it is not serializable: it allows write skew, where two concurrent transactions each read data the other is about to change, write disjoint rows, and both commit. The traditional fix is two-phase locking, which makes readers take shared locks that block writers and so gives up the main benefit of MVCC. Serializable Snapshot Isolation (SSI), proposed by Cahill, R\u00f6hm, and Fekete in 2008 and shipped as PostgreSQL's SERIALIZABLE level since version 9.1, takes a different route: keep running everything under snapshot isolation, watch for the specific dependency pattern that can make an execution non-serializable, and abort a transaction when that pattern appears.\n\nThe key concept is the rw-antidependency (also called an rw-conflict). Transaction T1 has an rw-antidependency on T2 when T1 reads a version of some data and a concurrent T2 writes a newer version of that same data, so T1 did not see T2's write and must logically come before T2 in any equivalent serial order. Theory work by Fekete and colleagues showed that every non-serializable execution under SI contains a cycle in the dependency graph with two consecutive rw-antidependency edges: some transaction T_pivot has an incoming rw edge from T_in and an outgoing rw edge to T_out, and all three overlap in time. In the on-call doctors example, each doctor's transaction reads the row the other one updates, giving edges in both directions, so each transaction is a pivot. SSI does not build the full graph; it only tracks, per transaction, whether it has an inbound and an outbound rw-conflict, and aborts a transaction when it would become such a pivot (with refinements, such as only treating the structure as dangerous if T_out commits first).\n\nTo detect rw-conflicts, the database has to remember what each transaction read, including ranges, so it can catch a later write that lands in that range (otherwise phantoms would slip through). PostgreSQL does this with SIREAD locks, which are predicate locks that never block anyone; they are just bookkeeping that records 'this transaction read this tuple, index page range, or relation'. When a writer touches something covered by another transaction's SIREAD lock, an rw-conflict edge is recorded. To bound memory, fine-grained locks can be promoted to coarser ones (tuple to page to whole relation), and SIREAD locks must be retained even after a transaction commits, until all transactions that overlapped it have finished.\n\nThe tradeoff is that SSI is conservative: it can abort transactions whose interleaving would actually have been fine, for example after lock promotion makes two unrelated reads look like they overlap. Applications must therefore treat serialization failures (SQLSTATE 40001 in PostgreSQL) as normal and retry the whole transaction, which means keeping transactions short and free of non-idempotent side effects outside the database. In exchange, readers still never block writers and writers never block readers, which usually gives much better throughput than strict two-phase locking for read-heavy workloads. PostgreSQL also offers an optimization for long reports: a transaction declared SERIALIZABLE READ ONLY DEFERRABLE may wait briefly for a 'safe snapshot', after which it can run with no risk of serialization failure and no SIREAD bookkeeping.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "What does it mean that T1 has an rw-antidependency on a concurrent transaction T2?",
+      "options": [
+        "T1 wrote a row that T2 later read after T1 committed",
+        "T1 read a version of some data, and T2 wrote a newer version of that data that T1 did not see",
+        "T1 and T2 both wrote the same row, so one of them must abort",
+        "T1 is waiting on a lock currently held by T2"
+      ],
+      "answer": 1,
+      "explanation": "An rw-antidependency means T1 read data that concurrent T2 overwrote, so T1 must be ordered before T2 in any equivalent serial schedule."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Under SSI, SIREAD locks make a writer wait until concurrent readers of the same rows have committed.",
+      "answer": false,
+      "explanation": "SIREAD locks never block anyone; they only record reads so the database can detect rw-conflicts and abort a transaction if a dangerous pattern forms."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "SSI aborts a transaction that would become a ____: one with both an incoming and an outgoing rw-antidependency among concurrent transactions.",
+      "answer": "pivot",
+      "acceptable": ["pivot transaction", "pivot node"],
+      "explanation": "Every non-serializable SI execution contains two consecutive rw-antidependency edges meeting at a pivot transaction, so SSI watches for pivots."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "Why can SSI abort a transaction even when the actual interleaving would have been serializable?",
+      "options": [
+        "Because it uses wall-clock timestamps that can be skewed between nodes",
+        "Because it aborts every transaction that writes a row another transaction read",
+        "Because it tracks a conservative summary of dependencies, and lock promotion can make unrelated reads look like conflicts",
+        "Because snapshot isolation itself rejects all concurrent writers"
+      ],
+      "answer": 2,
+      "explanation": "SSI only tracks whether a transaction has inbound and outbound rw-conflicts (sometimes at coarse page or relation granularity), not the full graph, so it accepts some false-positive aborts."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "Order how SSI catches the on-call doctors write skew, earliest first.",
+      "items": [
+        "Doctor B's transaction updates its own row, which is covered by A's SIREAD lock, recording an rw-conflict",
+        "Both transactions read the on-call rows, each taking SIREAD locks on what they read",
+        "One transaction fails with a serialization error and the application retries it",
+        "Doctor A's transaction updates its own row, which is covered by B's SIREAD lock, giving a conflict in the other direction"
+      ],
+      "answer": [1, 0, 3, 2],
+      "explanation": "Reads leave SIREAD bookkeeping, each write then creates an rw-conflict edge against the other reader, and once a transaction has edges in both directions SSI aborts one so the app can retry."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "An application running at PostgreSQL's SERIALIZABLE level should be prepared to retry transactions that fail with a serialization error.",
+      "answer": true,
+      "explanation": "SSI enforces serializability by aborting transactions at runtime, so retrying on serialization failures (SQLSTATE 40001) is part of correct usage."
+    }
+  ]
+}
