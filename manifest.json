@@ -1356,5 +1356,26 @@
     "title": "MVCC Version Storage and Garbage Collection: Heap Versions, Undo Logs, and Vacuum",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-20-external-merge-sort",
+    "date": "2026-12-20",
+    "title": "External Merge Sort: Sorting Data Bigger Than Memory",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-20-distributed-joins-shuffle",
+    "date": "2026-12-20",
+    "title": "Distributed Joins: Shuffle, Broadcast, and Data Skew",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-20-circuit-breakers-review",
+    "date": "2026-12-20",
+    "title": "Circuit Breakers",
+    "category": "system-design",
+    "questionCount": 5
   }
 ]

@@ -200,6 +200,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 187 | 2026-12-18 | Query Execution Models: Volcano Iterators, Vectorization, and Compiled Queries | `2026-12-18-query-execution-models` |
 | 188 | 2026-12-19 | Serializable Snapshot Isolation (SSI): Detecting Dangerous rw-Antidependencies | `2026-12-19-serializable-snapshot-isolation` |
 | 189 | 2026-12-19 | MVCC Version Storage and Garbage Collection: Heap Versions, Undo Logs, and Vacuum | `2026-12-19-mvcc-version-storage-gc` |
+| 190 | 2026-12-20 | External Merge Sort: Sorting Data Bigger Than Memory | `2026-12-20-external-merge-sort` |
+| 191 | 2026-12-20 | Distributed Joins: Shuffle, Broadcast, and Data Skew | `2026-12-20-distributed-joins-shuffle` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
@@ -210,6 +212,7 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 2026-09-21 | Database Replication (orig. `2026-08-24-database-replication`) | `2026-09-21-database-replication-review` | Same lesson text, fresh questions covering replication's purpose, semi-synchronous acking, split-brain, read-scaling rationale, and the synchronous write ordering. |
 | 2026-11-26 | Database Sharding (orig. `2026-08-21-database-sharding`) | `2026-11-26-database-sharding-review` | Same lesson text, fresh questions covering range-partition hotspots, replication vs sharding, tenant-based shard keys, scatter-gather, and the scale-up-then-shard progression. |
 | 2026-12-10 | Rate Limiting (orig. `2026-08-25-rate-limiting`) | `2026-12-10-rate-limiting-review` | Same lesson text, fresh questions covering leaky bucket for burst-intolerant downstreams, sliding window log memory cost, token bucket capacity vs long-run rate, sliding window counter weighting, and the fixed-window boundary burst. |
+| 2026-12-20 | Circuit Breakers (orig. `2026-08-27-circuit-breakers`) | `2026-12-20-circuit-breakers-review` | Same lesson text, fresh questions covering failed half-open trials, slowness as a cascade trigger, fallbacks while open, the open state, and threshold/window tuning. |
 
 Note: 2026-08-22 through 2026-08-25 were already filled by hand-seeded content (see `README.md`),
 so this run's topics were scheduled for 2026-08-26, the next open date, rather than colliding with

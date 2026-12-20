@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-20-external-merge-sort",
+  "date": "2026-12-20",
+  "title": "External Merge Sort: Sorting Data Bigger Than Memory",
+  "category": "system-design",
+  "lesson": "Databases sort constantly: for ORDER BY, for sort-merge joins, for grouping and deduplication, and for bulk-building indexes. When the data fits in memory, an ordinary in-memory sort is enough. When it doesn't, running quicksort over data that lives on disk performs badly, because its accesses no longer stay within memory and pages get read and written over and over. External merge sort is the standard answer. It is designed around one fact: disk I/O, not comparisons, dominates the cost, and large sequential reads and writes are much cheaper than scattered small ones.\n\nThe algorithm has two phases. In run generation, it reads as much input as fits in memory, sorts that chunk, writes it to disk as a sorted file called a run, and repeats until the input is consumed. In the merge phase, it opens many runs at once, keeping only a small buffer from each in memory. A min-heap holds the current smallest record of each run, so the algorithm repeatedly outputs the heap's minimum and refills from the run it came from. This works because each run is already sorted: the next smallest record overall must be at the front of one of the runs, so there is never a need to hold a whole run in memory.\n\nThe cost is easy to estimate. Suppose you have 100 GB to sort and 1 GB of memory. Run generation produces about 100 runs of 1 GB each. Giving each run a few megabytes of buffer, all 100 can be merged in a single pass, so every byte is read twice and written twice, counting the final output. The number of runs merged at once is called the fan-in, and it is limited by how many input buffers fit in memory. If there are more runs than the fan-in allows, extra merge passes are needed, and each one rereads and rewrites the data. Passes grow only logarithmically with the number of runs, so even modest memory can sort enormous inputs in two or three passes. There is a tension in buffer size: larger buffers make I/O more sequential, but leave room for fewer runs per merge.\n\nIn practice this shows up as a query that suddenly slows down once its sort exceeds its memory allowance and spills to disk. In PostgreSQL, EXPLAIN ANALYZE reports an in-memory quicksort or an external merge along with the disk space used, and the work_mem setting controls the threshold. Raising it can remove the spill, but the limit applies per operation, so a generous value multiplied across many concurrent queries can exhaust the server. Often the better fix is to avoid the full sort. An index that already provides the order removes it entirely, and a query with a small LIMIT needs only a bounded heap of the best K rows seen so far, which takes one pass over the input and very little memory. The same run-and-merge idea appears well beyond query engines, including in LSM-tree compaction and in the sort step of MapReduce.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "You must sort 200 GB with 2 GB of memory. Roughly what does run generation produce?",
+      "options": [
+        "One 200 GB run",
+        "2 runs of about 100 GB each",
+        "About 100 sorted runs of about 2 GB each",
+        "200 unsorted chunks that are sorted during the merge"
+      ],
+      "answer": 2,
+      "explanation": "Each run is one memory-sized chunk sorted and written out, so 200 GB divided by 2 GB gives about 100 sorted runs."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "To merge 100 sorted runs, the algorithm must load each run fully into memory at some point before it can output any records.",
+      "answer": false,
+      "explanation": "Because every run is already sorted, the next smallest record is always at the front of some run, so a small buffer per run is enough."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "The number of runs merged together at once, limited by how many input buffers fit in memory, is called the merge ____.",
+      "answer": "fan-in",
+      "acceptable": ["fan in", "fanin"],
+      "explanation": "A higher fan-in merges more runs per pass, which reduces how many times the whole dataset must be reread and rewritten."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order the steps of an external merge sort, earliest first.",
+      "items": [
+        "Output the smallest record on the heap and refill from the run it came from",
+        "Read a memory-sized chunk of the input and sort it",
+        "Open the runs and load the front of each into its own buffer",
+        "Write the sorted chunk to disk as a run, repeating until the input is consumed"
+      ],
+      "answer": [1, 3, 2, 0],
+      "explanation": "All sorted runs are generated first, then the merge opens them together and repeatedly emits the smallest record at the front of any run."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "A query does ORDER BY score DESC LIMIT 10 over 500 million rows with no useful index. What is the most efficient way to run it?",
+      "options": [
+        "Scan once, keeping the best 10 rows seen so far in a small heap",
+        "Fully sort all rows with an external merge sort, then take the first 10",
+        "Sort each page separately and return the first page",
+        "Build a hash table on score and read 10 entries"
+      ],
+      "answer": 0,
+      "explanation": "Only the top 10 rows matter, so a bounded heap finds them in one scan with tiny memory and no spill to disk."
+    },
+    {
+      "id": "q6",
+      "type": "mcq",
+      "prompt": "A reporting query spills its sort to disk, so someone proposes raising PostgreSQL's work_mem globally from 4 MB to 2 GB. What is the main risk?",
+      "options": [
+        "Sorts will return rows in the wrong order",
+        "The setting only affects index builds, so nothing changes",
+        "Indexes will stop being used for ordering",
+        "The limit applies per operation, so many concurrent sorts could exhaust the server's memory"
+      ],
+      "answer": 3,
+      "explanation": "Each sort or hash operation can use up to the limit, so a large global value is multiplied across operations and concurrent queries."
+    }
+  ]
+}

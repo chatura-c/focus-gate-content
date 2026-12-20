@@ -1,0 +1,63 @@
+{
+  "id": "2026-12-20-circuit-breakers-review",
+  "date": "2026-12-20",
+  "title": "Circuit Breakers",
+  "category": "system-design",
+  "lesson": "When one service in a distributed system calls another and that downstream service starts failing or responding slowly, the naive behavior, just keep calling it and waiting, can turn a single struggling service into a system-wide outage. Callers pile up threads, connections, and memory waiting on responses that never come, their own resources get exhausted, and their callers in turn start timing out too. This is a cascading failure, and it can bring down services that were themselves perfectly healthy, simply because they were waiting on something that wasn't.\n\nA circuit breaker, named after the same idea as an electrical circuit breaker, wraps a risky call and tracks its recent success and failure rate. It has three states. Closed is the normal state: calls pass through to the downstream service, and failures are counted. If failures cross a configured threshold (say, more than 50% of calls fail within a rolling window), the breaker trips to open: for a set period, calls fail immediately, without even attempting the downstream service, returning an error or a fallback right away. After that timeout elapses, the breaker moves to half-open, letting a small number of trial calls through to check whether the downstream service has recovered. If those succeed, the breaker closes again and normal traffic resumes; if they still fail, it reopens and waits another cycle.\n\nA circuit breaker is a different tool from a plain timeout or a retry with backoff, and the three are normally used together rather than as substitutes for each other. A timeout bounds how long any single call can take. A retry with exponential backoff gives a single call a few more attempts, spaced out, in case the failure was transient. A circuit breaker acts at a higher level, across many calls over time, to stop sending traffic to a downstream service altogether once it's clearly unhealthy, which is precisely what protects the caller from the pile-up a large volume of individually-timing-out or individually-retried calls would otherwise cause. A related pattern, the bulkhead, limits how many concurrent calls or how much of a thread pool any one downstream dependency can consume, so that even before a breaker trips, one bad dependency can't starve resources needed for calls to everything else.\n\nTuning a circuit breaker means choosing the failure threshold and rolling window (too sensitive and it trips on ordinary blips; too lax and it doesn't protect against real outages), the open-state timeout (how long to wait before even trying again), and what to do with a call that's rejected while the breaker is open, ideally a fast, meaningful fallback, like cached or default data, rather than just surfacing a raw error to the end user.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A breaker is half-open and its trial calls to the downstream service fail. What happens next?",
+      "options": [
+        "It closes and starts counting failures again",
+        "It stays half-open and gradually admits more calls",
+        "It reopens and rejects calls for another timeout period",
+        "It is disabled until an operator resets it"
+      ],
+      "answer": 2,
+      "explanation": "Failed trial calls show the dependency has not recovered, so the breaker returns to open and waits another cycle before testing again."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "A downstream service that responds very slowly, without returning errors, can still cause a cascading failure in its callers.",
+      "answer": true,
+      "explanation": "Callers hold threads, connections, and memory while they wait, so slowness alone can exhaust their resources."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "A product page's recommendations service is down and its breaker is open. Which response is the best use of the breaker?",
+      "options": [
+        "Immediately show a cached list of popular items",
+        "Hold the page until the breaker closes",
+        "Return an error for the whole product page",
+        "Retry the recommendations call until it succeeds"
+      ],
+      "answer": 0,
+      "explanation": "A fast, meaningful fallback keeps the page useful while the breaker keeps traffic away from the failing dependency."
+    },
+    {
+      "id": "q4",
+      "type": "fill_blank",
+      "prompt": "A breaker is rejecting every call instantly without contacting the downstream service. It is in the ____ state.",
+      "answer": "open",
+      "acceptable": ["opened", "open state"],
+      "explanation": "As in an electrical circuit, open means nothing flows through, so calls fail immediately."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "A breaker keeps tripping on brief, harmless blips even though the downstream service is healthy overall. Which change addresses this most directly?",
+      "options": [
+        "Remove the timeout on each call",
+        "Shorten the rolling window so it reacts faster",
+        "Lengthen the open-state timeout",
+        "Raise the failure threshold or measure over a longer window"
+      ],
+      "answer": 3,
+      "explanation": "Tripping on ordinary blips means the breaker is too sensitive, so it should need stronger or more sustained evidence of failure."
+    }
+  ]
+}

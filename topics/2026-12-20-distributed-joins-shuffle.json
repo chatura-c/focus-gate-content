@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-20-distributed-joins-shuffle",
+  "date": "2026-12-20",
+  "title": "Distributed Joins: Shuffle, Broadcast, and Data Skew",
+  "category": "system-design",
+  "lesson": "On a single machine, a join is mostly a question of CPU, memory, and disk. In a distributed query engine such as Spark or Trino, or in a sharded analytical warehouse, there is an extra problem: two rows can only be joined if they are on the same node, and the tables are spread across many. Before any node can run an ordinary hash or sort-merge join locally, the engine has to bring matching rows together. Moving data over the network is often the most expensive part of the query, so the main choice in a distributed join plan is how to move as little as possible.\n\nThe general-purpose strategy is the shuffle join, also called a repartition join. Every node hashes each of its rows on the join key and sends the row to the node responsible for that hash partition. Both tables use the same hash function and partition count, so all rows with a given key, from both sides, arrive at the same place, and each node can then join its partitions independently. This scales to two very large tables, but it can send nearly all of both tables across the network. It also acts as a synchronization point: when each task must wait for its complete input, one slow sender delays everything after it.\n\nTwo alternatives avoid most of that traffic. In a broadcast join, the engine sends a full copy of the small table to every node, and the large table never moves. Joining a 10 MB country table to a 5 TB events table on 100 nodes costs about 1 GB of network traffic instead of terabytes. The limits are that the small table must fit in memory on every node, and that the cost grows with the number of nodes. In a co-located join, both tables were already partitioned on the join key in the same way when they were stored, so matching rows are already together and nothing moves. That is why choosing the same distribution key for tables that are often joined matters so much, although a table can usually be physically partitioned in only one way.\n\nThe classic failure is data skew. Hash partitioning spreads distinct keys evenly, not rows, so if 30% of events belong to one customer, or share a placeholder value such as an empty string, a single task receives all of them. The stage finishes only when its slowest task does, so you see 199 of 200 tasks finish in seconds while the last runs for an hour or runs out of memory. Adding machines does not help, because one key still hashes to one partition. Fixes include filtering out meaningless keys before the join, broadcasting the other side if it is small enough, or salting. Salting appends a random number from 0 to N-1 to the hot key on the large side and replicates the matching rows on the other side N times, once per salt value, so the hot key is spread over many tasks while every match is still found. Newer engines can also detect oversized partitions at runtime and split them automatically. Finally, shrink data before it moves: filtering early, selecting only needed columns, and partially aggregating on each node all reduce what has to be shuffled.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A 4 TB orders table, partitioned by order date, is joined to a 5 MB currency table on 50 nodes. Which strategy moves the least data?",
+      "options": [
+        "Shuffle both tables on the currency code",
+        "Broadcast the currency table to every node",
+        "Send both tables to a single coordinator node",
+        "Broadcast the orders table to every node"
+      ],
+      "answer": 1,
+      "explanation": "Copying 5 MB to 50 nodes costs about 250 MB of traffic and leaves the 4 TB table exactly where it is."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "If one customer's rows make up 30% of a table, doubling the number of hash partitions in a shuffle join on customer ID will spread that customer's rows across more tasks.",
+      "answer": false,
+      "explanation": "All rows with the same key hash to the same partition however many partitions exist, so the hot key still lands on one task."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "Appending a random number to a hot join key, while replicating the matching rows on the other side, is a skew fix known as ____.",
+      "answer": "salting",
+      "acceptable": ["key salting", "salt", "salting the key"],
+      "explanation": "The random suffix splits one hot key into several, and the replicated rows on the other side ensure every salted key still finds its match."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "When can an engine join two huge tables without moving either one across the network?",
+      "options": [
+        "When both tables have an index on the join column",
+        "When both tables are compressed with the same codec",
+        "When the query selects only a few columns",
+        "When both were stored partitioned the same way on the join key"
+      ],
+      "answer": 3,
+      "explanation": "Identical partitioning on the join key means matching rows already sit on the same node, which makes a co-located join possible."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "Order the steps of a shuffle hash join, earliest first.",
+      "items": [
+        "Rows travel over the network to the node that owns their partition",
+        "Each node scans its local rows and drops those that fail the filters",
+        "Each node joins its partitions of the two tables locally",
+        "The remaining rows are hashed on the join key to choose a partition"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "Filtering first shrinks the data, then hashing decides where each row goes, the network moves it, and the join itself runs locally."
+    },
+    {
+      "id": "q6",
+      "type": "mcq",
+      "prompt": "A join stage has 200 tasks. 199 finish in 10 seconds and one runs for an hour. What is the most useful first check?",
+      "options": [
+        "Whether the cluster needs more nodes",
+        "Whether the output file format is columnar",
+        "Whether one join key value accounts for a large share of the rows",
+        "Whether the query is missing an ORDER BY"
+      ],
+      "answer": 2,
+      "explanation": "One extreme straggler among otherwise fast tasks is the typical sign of skew, where a single hot key sends most of the rows to one task."
+    }
+  ]
+}
