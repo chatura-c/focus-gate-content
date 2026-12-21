@@ -202,6 +202,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 189 | 2026-12-19 | MVCC Version Storage and Garbage Collection: Heap Versions, Undo Logs, and Vacuum | `2026-12-19-mvcc-version-storage-gc` |
 | 190 | 2026-12-20 | External Merge Sort: Sorting Data Bigger Than Memory | `2026-12-20-external-merge-sort` |
 | 191 | 2026-12-20 | Distributed Joins: Shuffle, Broadcast, and Data Skew | `2026-12-20-distributed-joins-shuffle` |
+| 192 | 2026-12-21 | Executing GROUP BY: Hash Aggregation vs Sort Aggregation | `2026-12-21-hash-vs-sort-aggregation` |
+| 193 | 2026-12-21 | Data Skipping: Zone Maps, Min/Max Statistics, and Partition Pruning | `2026-12-21-zone-maps-data-skipping` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

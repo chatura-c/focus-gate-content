@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-21-hash-vs-sort-aggregation",
+  "date": "2026-12-21",
+  "title": "Executing GROUP BY: Hash Aggregation vs Sort Aggregation",
+  "category": "system-design",
+  "lesson": "A GROUP BY query collapses many rows into one row per group, computing aggregates such as COUNT, SUM, MIN, MAX, or AVG along the way. The engine never needs to keep all the rows of a group. It keeps a small running state per group instead: a count, a running sum, a current minimum. AVG is kept as a sum and a count and divided at the end. That means the memory an aggregation needs depends on the number of distinct groups, not the number of input rows. Summing a billion sales rows by country needs a few hundred entries of state; grouping the same rows by order ID needs as many entries as there are orders.\n\nThere are two classic ways to execute it. Hash aggregation reads the input once and looks up each row's group key in a hash table, creating the entry on first sight and updating its state after that. When the input ends, the table is scanned to emit one row per group. It needs no particular input order, but its output comes out in no useful order either. Sort aggregation first sorts the input by the group key, so all rows of a group arrive next to each other. A single pass then keeps the state for only the current group and emits it as soon as the key changes. Its memory use during that pass is tiny and its output is already ordered by the key, but it pays for the sort, unless the rows already arrive in that order, for example from an index on the grouping column.\n\nThe optimizer chooses between them using its estimate of the number of groups. Few groups favor hashing, since the table fits easily in memory and no sort is needed. Input that is already sorted, or a query that also has ORDER BY on the group key, favors sort aggregation. When a hash table outgrows its memory allowance, engines spill using the same trick as a Grace hash join: rows are partitioned by a hash of the group key into files on disk, so every row of a given group lands in the same partition, and each partition is then aggregated on its own. PostgreSQL, for example, added this kind of disk spilling for hash aggregation in version 13; before that, a badly underestimated group count could make a hash aggregate use far more memory than configured.\n\nIn parallel and distributed engines, aggregation is usually done in two phases. Each worker first computes a partial aggregate over its own share of the rows. The partial results are then shuffled by group key and combined into final results. This sends one small state per group per worker over the network instead of every raw row. It only works for aggregates whose partial states can be merged: COUNT and SUM add up, MIN and MAX take the smaller or larger, and AVG merges as a sum and a count. An exact median or an exact COUNT(DISTINCT) cannot be merged from small fixed-size summaries, which is why large systems often offer approximate versions, such as HyperLogLog for distinct counts, that can.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A hash aggregation runs over 2 billion rows of page views. Which query needs the largest hash table?",
+      "options": [
+        "SELECT country, COUNT(*) ... GROUP BY country",
+        "SELECT device_type, COUNT(*) ... GROUP BY device_type",
+        "SELECT session_id, COUNT(*) ... GROUP BY session_id",
+        "All three need the same size, since the row count is the same"
+      ],
+      "answer": 2,
+      "explanation": "Hash table size tracks the number of distinct groups, and session IDs have vastly more distinct values than countries or device types."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Sort aggregation must hold every row of the current group in memory until the group key changes.",
+      "answer": false,
+      "explanation": "It only keeps the running aggregate state for the current group, such as a count and a sum, not the rows themselves."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "A query runs GROUP BY customer_id ORDER BY customer_id, and rows can be read in customer_id order from an index. Which strategy fits best?",
+      "options": [
+        "Hash aggregation, then sort the output",
+        "Sort aggregation, since the input is already ordered and the output order matches",
+        "Hash aggregation with disk spilling",
+        "Two-phase aggregation with a shuffle"
+      ],
+      "answer": 1,
+      "explanation": "Pre-sorted input makes sort aggregation a single cheap pass, and its output already satisfies the ORDER BY."
+    },
+    {
+      "id": "q4",
+      "type": "fill_blank",
+      "prompt": "When a hash aggregate exceeds memory, rows are split into on-disk ____ by a hash of the group key, so each group ends up entirely in one of them.",
+      "answer": "partitions",
+      "acceptable": ["partition", "buckets", "bucket"],
+      "explanation": "Hash partitioning keeps all rows of a group together, so each partition can be aggregated independently in memory."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "Order the steps of a two-phase distributed SUM ... GROUP BY region, earliest first.",
+      "items": [
+        "Combine the partial sums for each region into the final result",
+        "Each worker scans its local rows",
+        "Shuffle the partial results so each region's entries reach the same node",
+        "Each worker computes a partial sum per region"
+      ],
+      "answer": [1, 3, 2, 0],
+      "explanation": "Workers pre-aggregate locally, so only one small partial per region per worker crosses the network before the final merge."
+    },
+    {
+      "id": "q6",
+      "type": "mcq",
+      "prompt": "Which aggregate cannot be computed exactly by merging small fixed-size partial states from each worker?",
+      "options": [
+        "MAX(price)",
+        "AVG(price)",
+        "COUNT(*)",
+        "Exact MEDIAN(price)"
+      ],
+      "answer": 3,
+      "explanation": "MAX, COUNT, and AVG (as sum plus count) merge easily, but an exact median depends on the full distribution of values."
+    }
+  ]
+}

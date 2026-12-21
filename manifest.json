@@ -1377,5 +1377,19 @@
     "title": "Circuit Breakers",
     "category": "system-design",
     "questionCount": 5
+  },
+  {
+    "id": "2026-12-21-hash-vs-sort-aggregation",
+    "date": "2026-12-21",
+    "title": "Executing GROUP BY: Hash Aggregation vs Sort Aggregation",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-21-zone-maps-data-skipping",
+    "date": "2026-12-21",
+    "title": "Data Skipping: Zone Maps, Min/Max Statistics, and Partition Pruning",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

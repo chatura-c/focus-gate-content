@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-21-zone-maps-data-skipping",
+  "date": "2026-12-21",
+  "title": "Data Skipping: Zone Maps, Min/Max Statistics, and Partition Pruning",
+  "category": "system-design",
+  "lesson": "Analytical tables are often too large to scan in full and too heavily queried in ad hoc ways to index every column with a B-tree. Data skipping is a lighter alternative. The table is stored in blocks, and for each block the system records a small summary of each column, most commonly its minimum and maximum value. Before reading a block, the engine checks the query's filter against the summary. If a query asks for order_date = '2026-03-14' and a block's order_date range is January 1 to January 31, that block cannot contain a match and is never read. These per-block summaries are usually called zone maps, and they appear in many systems: Parquet and ORC files store min/max statistics per row group, Snowflake keeps them per micro-partition, Amazon Redshift per block, and PostgreSQL offers them as BRIN (Block Range INdex) indexes.\n\nA zone map is approximate in one direction only. If the summary says a value is outside a block's range, the block definitely has no match and can be skipped. If the value is inside the range, the block might have a match, so it must be read and filtered normally. There are no false negatives, only wasted reads. The payoff is size and cost: one min/max pair per block of thousands of rows is tiny compared with a B-tree entry per row, and it is cheap to maintain as data is appended.\n\nHow well a zone map works depends entirely on how the data is physically laid out. If values that are close together are stored together, each block covers a narrow range and most blocks are skipped. An event table loaded in arrival order is naturally clustered by time, so a filter on the event timestamp can skip almost everything outside the requested window. The same table filtered on a random UUID or on user_id gets almost nothing, because every block holds values spread across the whole range, and every block's min and max overlap the target. This is why columnar warehouses let you sort or cluster a table on the columns you filter by most, and why updates that scatter values or rewrite rows out of order can slowly degrade skipping over time. For equality lookups on high-cardinality columns, some formats add a per-block Bloom filter, which can rule out a value even when it lies inside the block's min/max range.\n\nPartition pruning is the same idea at a coarser grain. A table explicitly partitioned by month has known bounds for each partition, so the planner can drop every partition the filter rules out before execution begins. Like zone maps, pruning only works when the filter can be compared directly with the partition key. A predicate on a different column, or one that wraps the partition key in an expression the planner cannot reason about, may force every partition to be scanned. Writing the filter as a plain range on the key, such as created_at >= '2026-03-01' AND created_at < '2026-04-01', is the reliable way to get pruning, and checking the query plan for the number of partitions or blocks actually scanned is how you confirm it.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A block's zone map for column amount is min = 50, max = 900. The query filters amount = 400. What does the engine do with this block?",
+      "options": [
+        "Skips it, since 400 is not stored in the zone map",
+        "Reads it and filters rows, since 400 might be present",
+        "Returns all rows in the block as matches",
+        "Rebuilds the zone map before deciding"
+      ],
+      "answer": 1,
+      "explanation": "A value inside the min/max range only means a match is possible, so the block must be read and checked."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Skipping blocks based on an accurate min/max zone map can cause a query to miss matching rows.",
+      "answer": false,
+      "explanation": "If the value lies outside a block's true min/max, no row in that block can match, so skipping never loses results."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "An events table is appended in arrival order. On which filter will min/max zone maps skip the most blocks?",
+      "options": [
+        "WHERE event_id = <random UUID>",
+        "WHERE user_id = 12345, with users spread evenly across all time",
+        "WHERE event_time between two timestamps one hour apart",
+        "They skip equally well on all three"
+      ],
+      "answer": 2,
+      "explanation": "Arrival order clusters the table by time, so each block covers a narrow time range while UUID and user_id ranges span nearly everything."
+    },
+    {
+      "id": "q4",
+      "type": "fill_blank",
+      "prompt": "PostgreSQL's index type that stores a summary such as min/max per range of table pages is called a ____ index.",
+      "answer": "BRIN",
+      "acceptable": ["brin", "block range", "block range index"],
+      "explanation": "BRIN (Block Range INdex) is PostgreSQL's zone-map style index, tiny compared with a B-tree and effective on well-clustered columns."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "A table is partitioned by created_at month, but a dashboard query still scans every partition. What is the most likely cause?",
+      "options": [
+        "The table has too few partitions",
+        "The filter is on a different column or wraps created_at in an expression the planner can't map to partition bounds",
+        "Partition pruning only works on tables without indexes",
+        "The query uses a plain range like created_at >= '2026-03-01' AND created_at < '2026-04-01'"
+      ],
+      "answer": 1,
+      "explanation": "Pruning requires a predicate the planner can compare directly with the partition key's bounds; a plain range on the key is what enables it."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "A per-block Bloom filter can let an engine skip a block for an equality lookup even when the value falls inside that block's min/max range.",
+      "answer": true,
+      "explanation": "A Bloom filter can say a value is definitely absent, which a min/max range cannot do once the value lies between the bounds."
+    }
+  ]
+}
