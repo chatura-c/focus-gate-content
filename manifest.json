@@ -1391,5 +1391,19 @@
     "title": "Data Skipping: Zone Maps, Min/Max Statistics, and Partition Pruning",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-22-bitmap-indexes",
+    "date": "2026-12-22",
+    "title": "Bitmap Indexes: Bit Vectors, Boolean Filters, and Compression",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-22-late-materialization",
+    "date": "2026-12-22",
+    "title": "Late Materialization in Column Stores",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

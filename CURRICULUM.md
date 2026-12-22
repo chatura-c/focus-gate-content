@@ -204,6 +204,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 191 | 2026-12-20 | Distributed Joins: Shuffle, Broadcast, and Data Skew | `2026-12-20-distributed-joins-shuffle` |
 | 192 | 2026-12-21 | Executing GROUP BY: Hash Aggregation vs Sort Aggregation | `2026-12-21-hash-vs-sort-aggregation` |
 | 193 | 2026-12-21 | Data Skipping: Zone Maps, Min/Max Statistics, and Partition Pruning | `2026-12-21-zone-maps-data-skipping` |
+| 194 | 2026-12-22 | Bitmap Indexes: Bit Vectors, Boolean Filters, and Compression | `2026-12-22-bitmap-indexes` |
+| 195 | 2026-12-22 | Late Materialization in Column Stores | `2026-12-22-late-materialization` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

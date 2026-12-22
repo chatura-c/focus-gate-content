@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-22-bitmap-indexes",
+  "date": "2026-12-22",
+  "title": "Bitmap Indexes: Bit Vectors, Boolean Filters, and Compression",
+  "category": "system-design",
+  "lesson": "A bitmap index stores, for each distinct value of a column, a bit vector with one bit per row: bit i is 1 if row i has that value and 0 otherwise. For a status column with values 'active', 'suspended', and 'closed', the index is just three bit vectors, each as long as the table has rows. To find rows where status = 'active', the engine reads one bit vector and the positions of its 1 bits are the matching row IDs. This works best for low-cardinality columns (few distinct values), which is exactly where a B-tree is weak: a B-tree lookup on a value that matches 30% of the table returns a huge list of row pointers and gains little over a scan.\n\nThe real strength of bitmaps is combining filters. A query like WHERE status = 'active' AND country = 'DE' AND plan IN ('pro', 'team') becomes bitwise operations: OR the 'pro' and 'team' bitmaps, then AND the result with the 'active' bitmap and the 'DE' bitmap. CPUs process these operations 64 bits (or more, with SIMD instructions) at a time, so filtering millions of rows across several columns costs a few passes over compact arrays. NOT is just as cheap, and COUNT(*) for a filter is a population count of the final bitmap, so some queries are answered without touching the table at all. Separate B-trees cannot be combined this cheaply.\n\nA plain bitmap is one bit per row per distinct value, so high-cardinality columns would produce many large, mostly-zero bitmaps. Compression fixes most of this. Run-length style schemes such as WAH (Word-Aligned Hybrid) and EWAH encode long runs of zeros or ones as counts, while still allowing AND and OR to run directly on the compressed form. Roaring bitmaps, used widely today in systems such as Apache Lucene, Apache Druid, and Apache Pinot, split the row-ID space into chunks of 65,536 and store each chunk as either a sorted array of positions (when sparse), a plain bitmap (when dense), or a list of runs, picking whichever is smallest. That keeps both sparse and dense bitmaps compact and fast.\n\nThe main weakness is updates. Changing a row's value means flipping bits in two bitmaps, and with compressed bitmaps that can mean re-encoding a chunk; in some classic implementations a single bitmap segment covers many rows, so concurrent writers contend on it. That is why bitmap indexes are a staple of data warehouses, analytical engines, and search systems, where data is mostly appended in batches and read with many ad hoc filters, and are generally avoided on heavily updated OLTP tables, where B-trees remain the default.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Which column is the best fit for a bitmap index on a large, mostly read-only table?",
+      "options": [
+        "A unique email address column",
+        "A 'payment_method' column with 5 distinct values that queries filter on in many combinations",
+        "A free-text 'notes' column",
+        "A timestamp column with millisecond precision"
+      ],
+      "answer": 1,
+      "explanation": "Bitmap indexes shine on low-cardinality columns that are combined in filters, because each value needs only one bit vector and combining them is cheap bitwise work."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "To evaluate WHERE region = 'EU' AND tier = 'gold' with bitmap indexes, the engine combines the two bitmaps with a bitwise ____ operation.",
+      "answer": "AND",
+      "acceptable": ["bitwise and", "and operation"],
+      "explanation": "A row satisfies both predicates only where both bitmaps have a 1, which is exactly a bitwise AND."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "With a bitmap index, SELECT COUNT(*) for a filter can sometimes be answered without reading the table rows, by counting the 1 bits in the result bitmap.",
+      "answer": true,
+      "explanation": "Each 1 bit marks a matching row, so a population count of the final bitmap gives the row count directly."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "How does a Roaring bitmap keep both sparse and dense sets compact?",
+      "options": [
+        "It stores every bitmap uncompressed but on SSD",
+        "It hashes row IDs into a Bloom filter",
+        "It splits row IDs into chunks and stores each chunk as a sorted array, a plain bitmap, or runs, whichever is smaller",
+        "It keeps only the first and last set bit of each bitmap"
+      ],
+      "answer": 2,
+      "explanation": "Roaring picks a container type per 65,536-row chunk, using arrays for sparse chunks, bitmaps for dense ones, and runs for long stretches."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "Why are bitmap indexes usually avoided on heavily updated OLTP tables?",
+      "options": [
+        "They cannot represent NULL values",
+        "Each update must flip bits in compressed bitmaps, which is costly and can cause write contention",
+        "They only support equality on numeric columns",
+        "They require the table to be sorted by primary key"
+      ],
+      "answer": 1,
+      "explanation": "Updates touch compressed bit vectors that may need re-encoding and can be shared across many rows, making frequent small writes expensive and contended."
+    },
+    {
+      "id": "q6",
+      "type": "ordering",
+      "prompt": "Order the steps for answering WHERE color IN ('red','blue') AND NOT discontinued using bitmap indexes, first to last.",
+      "items": [
+        "Read the matching row IDs from the final bitmap",
+        "OR the 'red' and 'blue' bitmaps",
+        "AND the result with the inverted 'discontinued' bitmap",
+        "Invert (NOT) the 'discontinued' bitmap"
+      ],
+      "answer": [1, 3, 2, 0],
+      "explanation": "Build the IN result with OR, invert the discontinued bitmap, AND them together, and only then turn the surviving 1 bits into row IDs."
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-22-late-materialization",
+  "date": "2026-12-22",
+  "title": "Late Materialization in Column Stores",
+  "category": "system-design",
+  "lesson": "A column store keeps each column in its own file or segment, so a query reads only the columns it needs. But results are still rows, so at some point the engine has to stitch column values back together into tuples. This stitching is called materialization, and when it happens matters. Early materialization builds full tuples as soon as the needed columns are read, then runs filters and joins on those rows, much like a row store would. Late materialization keeps working on individual columns plus lists of row positions for as long as possible, and only assembles tuples at the end, for the rows that survived.\n\nConsider SELECT name, email FROM users WHERE country = 'DE' AND age > 30. With late materialization, the engine scans only the country column and produces a set of matching positions, often represented as a bitmap or a sorted position list. It scans the age column, possibly only at those positions, and narrows the set further. Only now does it fetch name and email, and only at the surviving positions. If 1% of rows match, the wide name and email columns are read for 1% of rows instead of all of them, and no work is spent building tuples that a later filter would throw away.\n\nLate materialization also lets operators work on compressed data. Filters can often run directly on dictionary-encoded or run-length-encoded columns: comparing small integer codes is cheaper than comparing strings, and a single run of 10,000 identical values can be tested once. Once full tuples are built, values usually have to be decompressed, so delaying materialization keeps the cheap compressed form in play longer. Tight loops over one column's values are also friendlier to CPU caches and SIMD than loops over wide rows.\n\nIt is not free, and it is not always the better choice. If a filter keeps most rows, the position lists are large and the engine ends up re-reading columns at scattered positions, which can cost more than reading them once and building rows early. Joins are a classic trouble spot: after a join, matching positions on one side are typically out of order, so fetching additional columns for them becomes random access. Real engines therefore mix strategies, applying late materialization where filters are selective and choosing per query or per operator based on estimated selectivity.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "What does 'late materialization' delay in a column store?",
+      "options": [
+        "Writing data to disk until a checkpoint",
+        "Assembling column values into full tuples until after filtering",
+        "Compressing columns until a background job runs",
+        "Building indexes until the first query"
+      ],
+      "answer": 1,
+      "explanation": "Late materialization keeps operating on separate columns and row positions, and only stitches tuples together for rows that survive."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Late materialization is always faster than early materialization, regardless of how many rows the filters keep.",
+      "answer": false,
+      "explanation": "When filters keep most rows, re-fetching columns at many scattered positions can cost more than building rows once, so engines choose based on selectivity."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "Between operators, a late-materializing engine passes around lists (or bitmaps) of matching row ____ instead of full tuples.",
+      "answer": "positions",
+      "acceptable": ["position", "ids", "row ids", "offsets", "indexes", "indices"],
+      "explanation": "Position lists identify which rows survived so later steps can read other columns only at those rows."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "Why does late materialization pair well with dictionary and run-length encoded columns?",
+      "options": [
+        "Filters can run on the compressed codes or runs directly, before any decompression",
+        "Compressed columns cannot be read any other way",
+        "It removes the need for compression entirely",
+        "It converts all columns to a row format first"
+      ],
+      "answer": 0,
+      "explanation": "Comparing small dictionary codes or testing a whole run once is cheap, and delaying tuple assembly keeps data in that compressed form longer."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "For SELECT name FROM users WHERE country = 'DE' AND age > 30 using late materialization, order the steps first to last.",
+      "items": [
+        "Read the name column only at the surviving positions",
+        "Scan the country column to get matching positions",
+        "Return the result rows",
+        "Check the age column at those positions and narrow the set"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "Filter on country, narrow with age, fetch the wide output column only for survivors, then return the results."
+    },
+    {
+      "id": "q6",
+      "type": "mcq",
+      "prompt": "Why can late materialization become expensive right after a join?",
+      "options": [
+        "Joins delete the position lists",
+        "Matching positions on one side come out unordered, so fetching extra columns becomes random access",
+        "Joins require every column to be decompressed first",
+        "Column stores cannot run joins"
+      ],
+      "answer": 1,
+      "explanation": "Join output order follows the probe side, so the other side's positions are scattered and fetching their columns loses sequential access."
+    }
+  ]
+}
