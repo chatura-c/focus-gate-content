@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-23-predicate-projection-pushdown",
+  "date": "2026-12-23",
+  "title": "Predicate and Projection Pushdown",
+  "category": "system-design",
+  "lesson": "A query plan is a tree: data flows up from scans at the leaves through filters, joins, and aggregations to the result at the root. Pushdown is the optimizer rule of moving work as close to the data source as possible, so that less data has to travel up the tree. Predicate pushdown moves filter conditions (the WHERE clause) down toward the scan. Projection pushdown moves the column list down, so the scan reads only the columns the query actually uses. Both rest on the same idea: rows and columns that are thrown away later should ideally never be read, decoded, shipped, or joined in the first place.\n\nInside a single database, predicate pushdown mostly means filtering before expensive operators. For SELECT ... FROM orders o JOIN customers c ON o.customer_id = c.id WHERE c.country = 'DE', a naive plan joins every order with every matching customer and filters afterwards. A pushed-down plan filters customers to country = 'DE' first, so the join's hash table is built from a much smaller input. The rewrite is only legal when it cannot change the result. A filter on the inner side of an inner join can move below the join, but a filter on the nullable side of a LEFT JOIN cannot simply be moved below it, because filtering before the join produces NULL-extended rows that filtering after the join would have removed.\n\nPushdown matters even more when the data lives somewhere else. Columnar file formats like Parquet and ORC store min/max statistics per row group, so a pushed-down predicate such as event_date >= '2026-12-01' lets the reader skip whole row groups without decompressing them, and projection pushdown means only the requested column chunks are read from object storage. Federated engines and connectors push predicates into the remote system: a query against a PostgreSQL table through a connector can send the WHERE clause to PostgreSQL so only matching rows cross the network. Some storage layers go further and evaluate filters on the storage nodes themselves, which is the same idea applied one level lower.\n\nPushdown has limits. A predicate can only be pushed to a source that can evaluate it with the same semantics: a filter that calls a user-defined function, or that depends on collation, time zones, or type coercion rules the remote system handles differently, may have to stay in the engine. Pushing down to a source is also often partial: a Parquet reader can use statistics to skip row groups, but the rows it returns may still need to be filtered exactly by the engine, so the original predicate is kept above the scan as a residual filter. When reading a query plan, checking whether filters reached the scan, and which columns the scan reads, is one of the quickest ways to explain why a query is slow.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "What is the main goal of predicate pushdown?",
+      "options": [
+        "Running filters as early as possible so fewer rows flow through later operators",
+        "Moving all filters to the final step so the optimizer has more information",
+        "Converting WHERE clauses into indexes automatically",
+        "Caching query results so repeated filters are free"
+      ],
+      "answer": 0,
+      "explanation": "Filtering close to the scan means rows that would be discarded anyway are never joined, aggregated, or shipped."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "Reading only the columns a query actually references, rather than every column in the table, is called ____ pushdown.",
+      "answer": "projection",
+      "acceptable": ["column", "column pruning", "projection pruning"],
+      "explanation": "Projection pushdown sends the needed column list down to the scan, which is especially effective with columnar formats."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "A filter on the nullable (right) side of a LEFT JOIN can always be moved below the join without changing the query result.",
+      "answer": false,
+      "explanation": "Filtering the right side before a LEFT JOIN keeps left rows with NULL-extended columns that a post-join filter would have removed, so the result changes."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "How does a Parquet reader use a pushed-down predicate like event_date >= '2026-12-01'?",
+      "options": [
+        "It rewrites the file sorted by event_date",
+        "It checks per-row-group min/max statistics and skips row groups that cannot match",
+        "It builds a B-tree index on event_date at read time",
+        "It sends the predicate to every row individually before decompressing anything"
+      ],
+      "answer": 1,
+      "explanation": "Row-group statistics let the reader skip whole chunks whose max event_date is below the cutoff without reading or decompressing them."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "Why might an engine keep a filter above the scan as a residual filter even after pushing it to a Parquet reader?",
+      "options": [
+        "Because pushdown always fails on columnar files",
+        "Because statistics-based skipping is coarse, so returned row groups can still contain non-matching rows",
+        "Because Parquet does not store any statistics",
+        "Because residual filters make the scan read fewer columns"
+      ],
+      "answer": 1,
+      "explanation": "Min/max skipping only rules out whole row groups, so rows inside a kept group still need the exact predicate applied."
+    },
+    {
+      "id": "q6",
+      "type": "ordering",
+      "prompt": "For a query joining orders to customers with WHERE c.country = 'DE', order the steps of a plan that uses predicate pushdown, first to last.",
+      "items": [
+        "Build the join hash table from the filtered customers",
+        "Scan customers and keep only country = 'DE'",
+        "Return the joined rows",
+        "Probe the hash table with each order row"
+      ],
+      "answer": [1, 0, 3, 2],
+      "explanation": "The filter runs at the customers scan, the smaller filtered input builds the hash table, orders probe it, and the matches are returned."
+    }
+  ]
+}

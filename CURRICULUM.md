@@ -206,6 +206,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 193 | 2026-12-21 | Data Skipping: Zone Maps, Min/Max Statistics, and Partition Pruning | `2026-12-21-zone-maps-data-skipping` |
 | 194 | 2026-12-22 | Bitmap Indexes: Bit Vectors, Boolean Filters, and Compression | `2026-12-22-bitmap-indexes` |
 | 195 | 2026-12-22 | Late Materialization in Column Stores | `2026-12-22-late-materialization` |
+| 196 | 2026-12-23 | Predicate and Projection Pushdown | `2026-12-23-predicate-projection-pushdown` |
+| 197 | 2026-12-23 | Runtime Join Filters: Bloom Filters and Dynamic Partition Pruning | `2026-12-23-runtime-join-filters` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

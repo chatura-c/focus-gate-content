@@ -1405,5 +1405,19 @@
     "title": "Late Materialization in Column Stores",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-23-predicate-projection-pushdown",
+    "date": "2026-12-23",
+    "title": "Predicate and Projection Pushdown",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-23-runtime-join-filters",
+    "date": "2026-12-23",
+    "title": "Runtime Join Filters: Bloom Filters and Dynamic Partition Pruning",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]
