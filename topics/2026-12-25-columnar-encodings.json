@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-25-columnar-encodings",
+  "date": "2026-12-25",
+  "title": "Columnar Encodings: Dictionary, Run-Length, Delta, and Bit-Packing",
+  "category": "system-design",
+  "lesson": "Column stores keep all the values of one column next to each other, and neighbours in a column tend to look alike: the same type, a similar range, often the same few values repeated. Lightweight encodings exploit that similarity. Unlike general-purpose compressors such as gzip or Zstandard, which treat data as an opaque stream of bytes, these encodings understand that they are storing typed values. That makes them very cheap to decode, and in some cases the engine can work on the encoded data without decoding it at all.\n\nFour encodings do most of the work. Dictionary encoding stores each distinct value once and replaces every occurrence with a small integer code, so a country column with 200 distinct names becomes a list of codes plus a 200-entry dictionary. Run-length encoding (RLE) stores a repeated value once with a count, so a million consecutive rows of 'EU' become a single (EU, 1000000) pair. Delta encoding stores the difference between consecutive values, which turns large but steadily increasing timestamps or IDs into small numbers. Bit-packing then stores small integers using only as many bits as they need: 200 distinct codes fit in 8 bits each rather than 32 or 64. The encodings stack naturally, for example dictionary codes that are then run-length encoded or bit-packed.\n\nThe benefit is more than disk space. Smaller columns mean less I/O and more values per CPU cache line. Engines can also operate directly on compressed data. For WHERE country = 'France', the engine looks up France in the dictionary once, then compares small integer codes instead of strings; if France is not in the dictionary, that whole chunk can be skipped. Summing an RLE column can multiply each value by its run length instead of adding row by row. A general-purpose compressor can still be applied on top of the encoded data, which saves more space, but those blocks must be decompressed before anything can be read, so it trades CPU time for size.\n\nWhich encoding wins depends on the data. Dictionary encoding suits low-cardinality columns; on a nearly unique column such as a UUID, the dictionary is as large as the data and the codes are pure overhead, so writers like Parquet's typically fall back to plain encoding when the dictionary grows too big. RLE needs long runs, which makes sort order a real design decision: sorting a table by a low-cardinality column creates long runs in it, while the same values in random order may produce almost none. The cost falls on updates. Changing one value in the middle of an encoded block can mean rewriting the block, which is why column stores usually buffer new writes separately and encode them in large immutable batches.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A table has an order_status column with 5 distinct values, stored in random row order. Which encoding is the most natural first choice?",
+      "options": [
+        "Delta encoding, because statuses change over time",
+        "Run-length encoding alone, because there are few distinct values",
+        "Dictionary encoding with bit-packed codes, because each value fits in about 3 bits",
+        "Plain encoding, because strings cannot be encoded"
+      ],
+      "answer": 2,
+      "explanation": "Five distinct values need only 3-bit codes regardless of row order, whereas RLE needs long runs that random order does not provide."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Sorting a table by a low-cardinality column can greatly shrink that column on disk, even though the set of values stored is unchanged.",
+      "answer": true,
+      "explanation": "Sorting places equal values next to each other, creating long runs that run-length encoding collapses into a few pairs."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "A column of steadily increasing timestamps shrinks well under ____ encoding, which stores the difference between consecutive values.",
+      "answer": "delta",
+      "acceptable": ["delta encoding", "differential"],
+      "explanation": "The differences between neighbouring timestamps are small numbers, which can then be bit-packed into far fewer bits."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "Order the steps for evaluating WHERE country = 'France' directly on a dictionary-encoded chunk, first to last.",
+      "items": [
+        "Compare the stored integer codes against France's code",
+        "Read the chunk's dictionary",
+        "Return the positions of the matching rows",
+        "Look up France's code, skipping the chunk if it is absent"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "The string is resolved to a code once using the dictionary, after which the scan only compares small integers."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "Why do Parquet-style writers fall back from dictionary to plain encoding on a column of random UUIDs?",
+      "options": [
+        "Nearly every value is distinct, so the dictionary is about as big as the data and the codes add overhead",
+        "UUIDs are too long to be stored in a dictionary",
+        "Dictionary encoding is lossy for unique values",
+        "Dictionary encoding only works on sorted columns"
+      ],
+      "answer": 0,
+      "explanation": "Dictionary encoding saves space only when values repeat, and unique values never do."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "An engine must always expand a run-length encoded column back into individual rows before it can compute a SUM over it.",
+      "answer": false,
+      "explanation": "It can multiply each value by its run length and add the products, doing work per run rather than per row."
+    }
+  ]
+}

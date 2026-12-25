@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-25-open-table-formats",
+  "date": "2026-12-25",
+  "title": "Open Table Formats: ACID Tables on Object Storage (Iceberg and Delta Lake)",
+  "category": "system-design",
+  "lesson": "A data lake often starts as a directory of Parquet files in object storage, with a simple convention: whatever files are in the folder are the table. That convention breaks down quickly. A job that writes 500 files is visible half-finished, so readers see partial results, and a crash leaves stray files behind that look like real data. Two writers can overwrite each other's work. Planning a query means listing huge numbers of objects, which is slow. Open table formats such as Apache Iceberg and Delta Lake fix this by adding a metadata layer that states exactly which files make up the table, so that a file's mere presence in the bucket means nothing.\n\nThe core idea is that data files are immutable and each version of the table, called a snapshot, is defined by metadata listing its files. Iceberg does this with a tree: a metadata file records the snapshots, each snapshot points to a manifest list, which points to manifests, which list data files along with column statistics. Delta Lake instead keeps an ordered transaction log of commits that add and remove files, with periodic checkpoints so readers need not replay the whole log. In both designs a writer first uploads its new data files, which nobody can see yet, then writes metadata, and finally commits in one atomic step. In Iceberg that step is swapping the table's current-metadata pointer in a catalog; in Delta it is creating the next numbered log entry, which must succeed for only one writer.\n\nThat single atomic step gives readers snapshot isolation: a query picks a snapshot at the start and keeps reading those files, whatever commits happen meanwhile. Writers use optimistic concurrency control. Each prepares its commit against the version it read, and if another writer commits first, the loser checks whether the changes truly conflict. Two appends usually do not, so the commit can be retried on top of the new version without rewriting data; two jobs rewriting the same files do, and one must fail or redo its work. Old snapshots also make time travel possible, meaning a query can read the table as of an earlier version, and a bad write can be rolled back by making an earlier snapshot current. Because the metadata holds per-file statistics, engines can skip irrelevant files without listing directories or opening each file.\n\nImmutability has costs. To change one row, copy-on-write rewrites the entire data file containing it, which keeps reads fast but makes small updates expensive. Merge-on-read instead writes a small record of which rows are deleted, plus any new rows, and leaves readers to combine them, so writes are cheap but reads slow down until compaction merges everything. Frequent small commits also produce many tiny files and growing metadata. Tables therefore need regular maintenance: compacting small files, expiring old snapshots, and deleting files no retained snapshot references. Expiring snapshots limits how far back time travel can go. These formats suit large analytical tables with batch or micro-batch writes; they are not a replacement for an OLTP database handling thousands of small transactions per second.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A job crashes after uploading 300 of 500 data files to an Iceberg table's storage location. What do readers see?",
+      "options": [
+        "The 300 new files, until the job is rerun",
+        "The previous snapshot, because the new files were never committed in metadata",
+        "An error, because the table is now corrupt",
+        "An empty table until the missing files arrive"
+      ],
+      "answer": 1,
+      "explanation": "Only files referenced by the current snapshot belong to the table, so uncommitted uploads are just invisible orphans to clean up later."
+    },
+    {
+      "id": "q2",
+      "type": "ordering",
+      "prompt": "Order the steps of a write to an open table format, first to last.",
+      "items": [
+        "Atomically commit the new table version",
+        "Upload new immutable data files",
+        "New queries start reading the new snapshot",
+        "Write metadata describing the new files"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "Data and metadata are prepared out of sight, and the single atomic commit is what makes them visible to new queries."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "If two writers append different files to the same table at the same time, the one that loses the commit race must normally rewrite all its data files.",
+      "answer": false,
+      "explanation": "Appends generally do not conflict, so the loser can retry just the commit against the new version and reuse the data files it already uploaded."
+    },
+    {
+      "id": "q4",
+      "type": "fill_blank",
+      "prompt": "Querying a table as it existed at an earlier snapshot is commonly called time ____.",
+      "answer": "travel",
+      "acceptable": ["time travel", "travelling", "traveling"],
+      "explanation": "Because data files are immutable and old snapshots are retained, an engine can simply read the file list of an earlier version."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "A table receives frequent small row-level updates and write cost must stay low. Which approach fits, and what is its price?",
+      "options": [
+        "Copy-on-write, at the price of slower reads",
+        "Merge-on-read, at the price of losing atomic commits",
+        "Copy-on-write, at the price of losing time travel",
+        "Merge-on-read, at the price of extra work for readers until compaction runs"
+      ],
+      "answer": 3,
+      "explanation": "Merge-on-read records small deletes and additions instead of rewriting whole files, so readers must combine them until compaction does."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Expiring old snapshots reclaims storage but limits how far back you can time travel.",
+      "answer": true,
+      "explanation": "Once a snapshot is expired, files that only it referenced can be deleted, so that version of the table can no longer be read."
+    }
+  ]
+}
