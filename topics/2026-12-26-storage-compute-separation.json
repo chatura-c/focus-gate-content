@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-26-storage-compute-separation",
+  "date": "2026-12-26",
+  "title": "Separating Storage and Compute in Cloud Data Warehouses",
+  "category": "system-design",
+  "lesson": "In a classic shared-nothing data warehouse, each node owns a slice of the data on its local disks and runs queries over that slice. This keeps data close to the CPU, but it ties two resources together that rarely grow at the same rate. If you need more disk space, you must buy more CPUs, and if you need more CPU for a month-end report, you must add nodes and move data onto them. Shrinking is just as awkward, because the data on a departing node has to go somewhere first. And since the nodes hold the data, you cannot simply throw the cluster away overnight and recreate it in the morning.\n\nDisaggregated designs split the system into layers. Table data lives in shared object storage as immutable columnar files, which is durable and cheap per gigabyte. Query processing runs on compute clusters that hold no permanent table data, so they can be created, resized, or stopped without moving any of it. A separate metadata service records which files make up each table version, coordinates transactions, and stores statistics for planning. Snowflake is a well-known example of this three-part shape. Several independent clusters can query the same tables, so a heavy data-loading job and an executive dashboard can each have their own compute and not compete for CPU or memory. The metadata service makes this safe: every query reads a consistent version of the table.\n\nThe price is the network. Reading from object storage has much higher latency per request than reading a local SSD, so engines work hard to read less and read it once. They skip files using min/max statistics, fetch only the needed columns, issue many requests in parallel, and keep recently used file data in a cache on each compute node's local disk. Because the files are immutable, a cached copy never becomes stale: an update creates new files, and the metadata simply stops pointing to the old ones. The cache is only an optimization, so losing a node costs some speed, not data. Some systems assign files to nodes with consistent hashing, so that repeated queries find their files already cached and resizing the cluster disturbs only part of the assignment.\n\nThis changes how you operate the system. A cluster can suspend when idle and resume on demand, but it may come back with a cold cache, so the first queries after resuming run slower. Suspending too eagerly can therefore cost more in slow queries than it saves. Isolation is also not total, since clusters still share the metadata service and object storage limits. Finally, the pattern fits analytics best, where queries scan large amounts of data and can tolerate some startup latency. Transactional databases can separate storage too, as Amazon Aurora does, but Aurora relies on a purpose-built, low-latency storage service and does not read each row directly from object storage.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A shared-nothing warehouse is running out of disk, but its CPUs are mostly idle. Why is this awkward?",
+      "options": [
+        "Shared-nothing nodes cannot store columnar files",
+        "Adding disk normally means adding whole nodes, so you pay for CPU you don't need",
+        "Idle CPUs prevent data from being rebalanced across the nodes",
+        "Every node must hold a full copy of all tables"
+      ],
+      "answer": 1,
+      "explanation": "When storage and compute come bundled in the same nodes, you cannot easily scale one without also buying the other."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "In a disaggregated warehouse, losing a compute node's local cache can cause committed table data to be lost.",
+      "answer": false,
+      "explanation": "The durable copy lives in shared object storage, so a lost cache only means slower reads until it is refilled."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "Why can compute nodes cache table files without a complex invalidation protocol?",
+      "options": [
+        "Object storage notifies each node whenever a file is edited",
+        "Caches are cleared after every query finishes",
+        "Only one cluster may read a given table at a time",
+        "Files are immutable, so an update creates new files and changes the metadata"
+      ],
+      "answer": 3,
+      "explanation": "A given file's contents never change, so a cached copy stays correct and the metadata decides whether it is still needed."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "A cluster resumes with a cold cache. Order what happens as a query runs, first to last.",
+      "items": [
+        "Fetch the needed file data from object storage",
+        "Skip files whose statistics rule them out",
+        "A repeat of the query reads from local cache",
+        "Get the table's current file list from the metadata service"
+      ],
+      "answer": [3, 1, 0, 2],
+      "explanation": "Metadata identifies the files, pruning shrinks the list, the cold cache forces remote reads, and later queries benefit from the warmed cache."
+    },
+    {
+      "id": "q5",
+      "type": "fill_blank",
+      "prompt": "Right after an idle cluster resumes, queries often run slower because its local cache is ____.",
+      "answer": "cold",
+      "acceptable": ["empty", "cold cache", "a cold cache"],
+      "explanation": "A suspended cluster may lose its cached files, so the first queries must fetch data from remote object storage."
+    },
+    {
+      "id": "q6",
+      "type": "mcq",
+      "prompt": "A nightly load job slows down analysts' dashboards. What does separating storage and compute make easy?",
+      "options": [
+        "Running the load on its own cluster against the same tables",
+        "Giving the analysts a stale nightly copy of each table",
+        "Pinning the dashboards' data permanently to faster local disks",
+        "Removing the need for a metadata service"
+      ],
+      "answer": 0,
+      "explanation": "Independent clusters can share the same stored tables, so the two workloads stop competing for CPU and memory without copying data."
+    }
+  ]
+}

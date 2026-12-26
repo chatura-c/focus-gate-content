@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-26-data-lake-file-layout",
+  "date": "2026-12-26",
+  "title": "Data Lake File Layout: Partitioning, Small Files, and Z-Ordering",
+  "category": "system-design",
+  "lesson": "Two tables can hold exactly the same rows and differ enormously in query speed, purely because of how those rows are arranged in files. Analytical engines avoid work by skipping files: if a file's minimum and maximum values show it cannot contain a match, it is never opened. But skipping only works when similar values sit together. If rows arrive in random order, nearly every file spans nearly the whole range of customer IDs, and a filter on one customer rules out almost nothing. Layout is the job of deciding which rows share a file, and how big those files are.\n\nPartitioning is the coarsest tool. Rows are split into groups by a column's value, commonly the event date, and a query that filters on that column ignores all other groups. It works well when the column is often filtered and has few distinct values, so each partition holds plenty of data. The classic mistake is partitioning by something with many distinct values, such as user ID. That creates a vast number of partitions, each holding a tiny file. Small files hurt because every file carries fixed costs: metadata to track, a request to open it, a footer to read, and work to schedule. Tiny files also tend to compress less well. Streaming jobs that commit every minute cause the same problem even with sensible partitions.\n\nThe remedy is compaction: a background job reads many small files, writes their rows into fewer large ones, often somewhere around 128 MB to 1 GB each, and atomically swaps them in. Since the rows are being rewritten anyway, it is also a good moment to sort them. Sorting by a column gives each file a narrow range of that column, so filters on it skip most files. But a sort on (customer, product) mainly helps filters on customer. A file that covers many customers contains products from across the whole range, so a filter on product alone usually skips little.\n\nZ-ordering addresses filters on several columns. It interleaves the bits of the column values into a single sort key, so rows close together in that key tend to be close in every chosen column. Each file then covers a moderately narrow range of each column. The result is a compromise: a filter on customer skips fewer files than a pure customer sort would, but a filter on product now skips many as well. The benefit thins out as you add columns, so choose only the few that queries filter on most. Clustering is not free either, because rewriting data costs compute and new arrivals usually land unclustered until the next run. A sensible default is to partition by a coarse date if the table is large enough, compact regularly, and sort or Z-order by the columns your real queries filter on.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "An events table covering 50 million users is partitioned by user ID. What is the most likely result?",
+      "options": [
+        "Every query becomes faster, since the partitions are so precise",
+        "Files grow too large to be read in parallel",
+        "Huge numbers of tiny files, whose overhead slows most queries",
+        "Min/max statistics can no longer be stored"
+      ],
+      "answer": 2,
+      "explanation": "A column with many distinct values splits the data into tiny partitions, and each file adds fixed metadata, request, and scheduling costs."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "Min/max statistics let an engine skip most files even when the filtered column's values are randomly scattered across all files.",
+      "answer": false,
+      "explanation": "With scattered values, almost every file's range covers the value being searched for, so few files can be ruled out."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "The background job that rewrites many small files into fewer large ones is called ____.",
+      "answer": "compaction",
+      "acceptable": ["file compaction", "compacting", "bin-packing", "bin packing"],
+      "explanation": "Compaction reduces per-file overhead and offers a convenient point at which to sort the data as well."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "Some queries filter by customer alone and others by product alone. Why might Z-ordering beat sorting by (customer, product)?",
+      "options": [
+        "It lets both kinds of filter skip a useful share of files",
+        "It beats the plain sort for customer filters specifically",
+        "It removes the need to ever rewrite data files",
+        "It stores a second copy of the table sorted by product"
+      ],
+      "answer": 0,
+      "explanation": "Interleaving bits keeps rows fairly close in both columns, whereas the plain sort mostly helps only the leading column."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "Order the steps of compacting a partition, first to last.",
+      "items": [
+        "Atomically swap the new files in for the old ones",
+        "Read the rows from the chosen files",
+        "Select small files worth combining",
+        "Write the rows into fewer large files, optionally sorted"
+      ],
+      "answer": [2, 1, 3, 0],
+      "explanation": "The job picks inputs, reads and rewrites the rows, and only then commits the swap so readers never see a partial result."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Z-ordering by ten columns generally gives each of them the same skipping benefit as Z-ordering by just two.",
+      "answer": false,
+      "explanation": "Locality is shared among all chosen columns, so each additional column weakens the clustering of the others."
+    }
+  ]
+}

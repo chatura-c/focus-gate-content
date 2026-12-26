@@ -1433,5 +1433,19 @@
     "title": "Open Table Formats: ACID Tables on Object Storage (Iceberg and Delta Lake)",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-26-data-lake-file-layout",
+    "date": "2026-12-26",
+    "title": "Data Lake File Layout: Partitioning, Small Files, and Z-Ordering",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-26-storage-compute-separation",
+    "date": "2026-12-26",
+    "title": "Separating Storage and Compute in Cloud Data Warehouses",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

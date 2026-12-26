@@ -210,6 +210,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 197 | 2026-12-23 | Runtime Join Filters: Bloom Filters and Dynamic Partition Pruning | `2026-12-23-runtime-join-filters` |
 | 198 | 2026-12-25 | Columnar Encodings: Dictionary, Run-Length, Delta, and Bit-Packing | `2026-12-25-columnar-encodings` |
 | 199 | 2026-12-25 | Open Table Formats: ACID Tables on Object Storage (Iceberg and Delta Lake) | `2026-12-25-open-table-formats` |
+| 200 | 2026-12-26 | Data Lake File Layout: Partitioning, Small Files, and Z-Ordering | `2026-12-26-data-lake-file-layout` |
+| 201 | 2026-12-26 | Separating Storage and Compute in Cloud Data Warehouses | `2026-12-26-storage-compute-separation` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
