@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-27-slowly-changing-dimensions",
+  "date": "2026-12-27",
+  "title": "Slowly Changing Dimensions: Keeping History in a Warehouse",
+  "category": "system-design",
+  "lesson": "In an analytics warehouse, fact tables record events such as sales, and dimension tables describe the things involved, such as customers and products. Events do not change once they have happened, but descriptions do. Suppose a customer lives in Berlin, buys something in March, and moves to Madrid in June. When you report March revenue by city, should that sale count for Berlin or Madrid? If the customer table simply holds the latest address, the sale silently moves to Madrid, and a report you already published now shows different numbers. Attributes that change occasionally like this are called slowly changing dimensions, and there are a few standard ways to handle them.\n\nType 1 overwrites the old value. It is simple and keeps one row per customer, but the history is gone. That is the right choice for fixing a typo, where the old value was never true. Type 2 preserves history by adding a new row for each change. Each version carries a valid-from and a valid-to timestamp, and often a flag marking the current one. Type 3 adds a column for the previous value, such as previous_region next to region. It keeps only limited history, but it is handy when everyone wants to compare results under an old and a new sales territory. The types can be mixed within one table: overwrite a corrected name, but version a change of city.\n\nType 2 needs a careful choice of keys. The customer's ID from the source system, called the natural key, now appears on several rows, so it no longer identifies one version. The warehouse therefore assigns each version its own surrogate key. When a sale is loaded, the pipeline finds the version that was valid when the sale happened and stores that surrogate key in the fact row. Queries can then use a plain equality join, and the March sale stays tied to Berlin. To follow the customer across all versions, group by the natural key instead. If facts store only the natural key, a query must also check that the event time falls inside the version's validity range. Forgetting that condition matches every sale with every version and inflates the totals.\n\nA few details cause most of the bugs. Validity ranges should not overlap or leave gaps, so a common convention is half-open intervals: valid-from is included, valid-to is excluded, and each version ends exactly when the next begins. Closing the old row and inserting the new one should happen in a single transaction, so readers never see zero or two current versions. Late data needs thought as well: a March sale that arrives in July must be matched using its event time, not its load time. Finally, Type 2 suits attributes that change rarely. Versioning something that changes many times a day, such as a last-seen timestamp, makes the dimension balloon, so frequently changing values are better recorded as facts or kept in a separate table.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A customer's name was entered as \"Jhon\" and is now corrected to \"John\". Nobody needs the old spelling. Which approach fits best?",
+      "options": [
+        "Type 2: add a new versioned row",
+        "Type 3: keep the old spelling in an extra column",
+        "Store the name in every fact row",
+        "Type 1: overwrite the value"
+      ],
+      "answer": 3,
+      "explanation": "The old value was never true, so overwriting it loses nothing useful and keeps the table simple."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "With Type 2, the source system's customer ID is enough to uniquely identify a row in the customer dimension.",
+      "answer": false,
+      "explanation": "Each change adds another row with the same source ID, so every version needs its own surrogate key."
+    },
+    {
+      "id": "q3",
+      "type": "ordering",
+      "prompt": "A customer moves from Berlin to Madrid under Type 2. Order the events, first to last.",
+      "items": [
+        "A new sale is loaded with the Madrid version's surrogate key",
+        "The pipeline detects that the city differs from the current version",
+        "One transaction closes the Berlin row and inserts a Madrid row",
+        "The source system records the new address"
+      ],
+      "answer": [3, 1, 2, 0],
+      "explanation": "The change starts at the source, is detected by the pipeline, creates a new version atomically, and only then can later sales reference that version."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "Facts store only the natural customer ID. A query joins them to a Type 2 dimension on that ID alone. What goes wrong?",
+      "options": [
+        "Sales by customers with several versions are counted more than once",
+        "Sales by customers who never changed are dropped",
+        "Every sale is matched only to the customer's oldest version",
+        "The join fails because natural keys cannot be joined"
+      ],
+      "answer": 0,
+      "explanation": "Without a check on the validity range, each sale matches every version of its customer, which inflates the totals."
+    },
+    {
+      "id": "q5",
+      "type": "fill_blank",
+      "prompt": "The warehouse-generated identifier given to each version of a dimension row is called a ____ key.",
+      "answer": "surrogate",
+      "acceptable": ["surrogate key"],
+      "explanation": "A surrogate key identifies one specific version, unlike the natural key, which is shared by all versions of the same entity."
+    },
+    {
+      "id": "q6",
+      "type": "mcq",
+      "prompt": "A sale made in March arrives in July, after the customer moved in June. Which dimension version should it reference?",
+      "options": [
+        "The version that is current in July, when the row is loaded",
+        "The first version ever recorded for the customer",
+        "The version that was valid in March, when the sale happened",
+        "A new version created specially for the late sale"
+      ],
+      "answer": 2,
+      "explanation": "Matching on event time attributes the sale to the customer's details as they were when it actually happened."
+    }
+  ]
+}

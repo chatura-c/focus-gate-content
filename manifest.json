@@ -1447,5 +1447,19 @@
     "title": "Separating Storage and Compute in Cloud Data Warehouses",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-27-dimensional-modeling-star-schema",
+    "date": "2026-12-27",
+    "title": "Dimensional Modeling: Facts, Dimensions, and Star Schemas",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-27-slowly-changing-dimensions",
+    "date": "2026-12-27",
+    "title": "Slowly Changing Dimensions: Keeping History in a Warehouse",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

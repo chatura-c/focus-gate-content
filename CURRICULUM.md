@@ -212,6 +212,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 199 | 2026-12-25 | Open Table Formats: ACID Tables on Object Storage (Iceberg and Delta Lake) | `2026-12-25-open-table-formats` |
 | 200 | 2026-12-26 | Data Lake File Layout: Partitioning, Small Files, and Z-Ordering | `2026-12-26-data-lake-file-layout` |
 | 201 | 2026-12-26 | Separating Storage and Compute in Cloud Data Warehouses | `2026-12-26-storage-compute-separation` |
+| 202 | 2026-12-27 | Dimensional Modeling: Facts, Dimensions, and Star Schemas | `2026-12-27-dimensional-modeling-star-schema` |
+| 203 | 2026-12-27 | Slowly Changing Dimensions: Keeping History in a Warehouse | `2026-12-27-slowly-changing-dimensions` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

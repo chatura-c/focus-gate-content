@@ -1,0 +1,77 @@
+{
+  "id": "2026-12-27-dimensional-modeling-star-schema",
+  "date": "2026-12-27",
+  "title": "Dimensional Modeling: Facts, Dimensions, and Star Schemas",
+  "category": "system-design",
+  "lesson": "An application database is usually normalized: each piece of information is stored once, so an update touches one row and cannot leave contradictory copies behind. That suits many small writes, but it makes analysis painful. A question like \"revenue by product category and region, per month\" may need a long chain of joins across orders, line items, products, categories, addresses, and regions. Dimensional modeling reorganizes the same data around the questions people ask. It splits tables into two kinds. Fact tables record measurements of business events, such as a sale, a page view, or a shipment. Dimension tables describe the context of those events: who, what, where, and when.\n\nA fact table is typically long and narrow. Each row holds numeric measures, such as quantity and amount, plus foreign keys pointing to dimensions like date, product, store, and customer. A dimension table is usually much shorter but wide, with many descriptive columns to filter and group by. Draw the fact table in the middle with the dimensions around it and you get a star, hence the name star schema. In a snowflake schema, the dimensions are themselves normalized, for example by moving product category into its own table. That removes some repeated text but adds joins. Since dimensions are usually small next to facts, and columnar storage compresses repeated values well, the space saved is often not worth the extra complexity.\n\nThe most important design decision is the grain: exactly what one fact row represents. \"One row per line item on an order\" is a clear grain. Choose it before choosing columns, and never mix grains in one table. If an order-level shipping fee is copied onto every line item, summing the column counts the fee once per item and overstates the total. A fine grain is the safer default, because you can always add detailed rows up into daily totals but cannot split a daily total back into individual sales. Also check whether each measure can be summed. Sales amounts add up across every dimension. Account balances add up across accounts but not across days, and ratios such as profit margin should be recomputed from their summed parts.\n\nA typical query filters and groups by dimension attributes, joins to the fact table, and aggregates the measures. Because the shape is so predictable, engines can optimize for it: they can build small hash tables from the filtered dimensions, then scan the large fact table once and probe them. Sharing dimensions across fact tables matters too. If sales and returns use the same product and date dimensions, called conformed dimensions, their results can be compared reliably. When combining them, aggregate each fact table separately first and then join the results, because joining two fact tables directly can multiply rows and inflate the totals. The cost of all this is a pipeline that must transform source data into the model and keep it up to date.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "You are modeling retail sales. Which column belongs in the fact table as a measure?",
+      "options": [
+        "Product category name",
+        "Store region",
+        "Quantity sold",
+        "Customer's loyalty tier"
+      ],
+      "answer": 2,
+      "explanation": "Quantity is a numeric measurement of the sale event, while the others are descriptive context that belongs in dimensions."
+    },
+    {
+      "id": "q2",
+      "type": "mcq",
+      "prompt": "A $10 order-level shipping fee is copied onto each of an order's 3 line-item rows. What does SUM(shipping_fee) report for that order?",
+      "options": [
+        "$30, because the fee is counted once per line item",
+        "$10, because the database removes repeated values",
+        "$3.33, because the fee is split across the rows",
+        "An error, because fees cannot be summed"
+      ],
+      "answer": 0,
+      "explanation": "The fee is at order grain but the rows are at line-item grain, so summing counts the same fee three times."
+    },
+    {
+      "id": "q3",
+      "type": "fill_blank",
+      "prompt": "The definition of exactly what one row in a fact table represents is called the table's ____.",
+      "answer": "grain",
+      "acceptable": ["granularity", "the grain"],
+      "explanation": "Declaring the grain first determines which dimensions and measures can correctly appear in the table."
+    },
+    {
+      "id": "q4",
+      "type": "true_false",
+      "prompt": "If a fact table stores only daily totals per store, you can later derive the individual sales from it.",
+      "answer": false,
+      "explanation": "Aggregation discards detail, so you can roll fine-grained rows up but cannot break totals back down."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "Order how an engine might run a typical star-schema query using hash joins, first to last.",
+      "items": [
+        "Scan the fact table and probe the hash tables",
+        "Filter the dimension tables",
+        "Return the finished totals per group",
+        "Build hash tables from the remaining dimension rows",
+        "Aggregate the measures of the matching rows"
+      ],
+      "answer": [1, 3, 0, 4, 2],
+      "explanation": "Filtering dimensions first keeps the hash tables small, so one pass over the large fact table can find matches and aggregate them."
+    },
+    {
+      "id": "q6",
+      "type": "mcq",
+      "prompt": "You need sales and returns totals per product, and each has its own fact table. What is the safest approach?",
+      "options": [
+        "Join the two fact tables on product, then sum both measures",
+        "Total each fact table per product, then join the two results",
+        "Copy the sales amount onto every matching return row",
+        "Snowflake the product dimension before joining the facts"
+      ],
+      "answer": 1,
+      "explanation": "Joining the facts directly pairs every sale with every return of a product and inflates sums, whereas pre-aggregated results join one row to one row."
+    }
+  ]
+}
