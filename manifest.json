@@ -1461,5 +1461,19 @@
     "title": "Slowly Changing Dimensions: Keeping History in a Warehouse",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-28-pipeline-orchestration-backfills",
+    "date": "2026-12-28",
+    "title": "Data Pipeline Orchestration: DAGs, Idempotent Tasks, and Backfills",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-28-event-time-windows-watermarks",
+    "date": "2026-12-28",
+    "title": "Event Time, Windows, and Watermarks in Stream Processing",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

@@ -1,0 +1,77 @@
+{
+  "id": "2026-12-28-event-time-windows-watermarks",
+  "date": "2026-12-28",
+  "title": "Event Time, Windows, and Watermarks in Stream Processing",
+  "category": "system-design",
+  "lesson": "Suppose you want to count taps in a mobile app for every five-minute period. Each tap has two timestamps. Event time is when the tap happened on the phone, and processing time is when your system handles it. They can be far apart: a phone may lose signal and send its taps ten minutes later, or your own consumer may fall behind after an outage. If you count by processing time, catching up after an outage looks like a sudden burst of user activity, and replaying old data gives different answers each time. Counting by event time describes what users actually did. The cost is that events arrive out of order, so you need a way to decide when a period is complete.\n\nA stream never ends, so aggregates are computed over windows. A tumbling window has a fixed size and no overlap, such as 12:00 to 12:05 and then 12:05 to 12:10, so each event belongs to exactly one. A hopping window has a fixed size but starts more often than its length: a five-minute window that starts every minute places each event in five windows. (Some systems call this a sliding window.) A session window has no fixed size. It groups one user's events and closes after a period of inactivity, such as 30 minutes, which suits questions about visits. A late event can even join two sessions that had looked separate.\n\nTo decide when a window is complete, stream processors such as Flink and Beam use watermarks. A watermark is a moving marker that says, \"I believe I have now seen all events up to this event time.\" A common way to produce one is to take the highest event time seen so far and subtract a fixed allowance for disorder. With a two-minute allowance, the 12:00 to 12:05 window can produce its result once an event stamped about 12:07 has been seen. A watermark is usually an estimate, not a guarantee. A larger allowance catches more stragglers but delays every result, and also keeps more windows open in memory. A smaller one gives quick answers that miss more events. When an operator reads several inputs, it uses the lowest of their watermarks, so a single idle partition can hold back all results unless it is detected and marked as idle.\n\nSome events will still arrive behind the watermark, and you need a policy for them. You can drop them and count how many you dropped, send them to a separate stream for later repair, or keep the window's state for an extra period and publish a corrected result. Corrections only work if whatever receives the output can accept them. A dashboard table keyed by window start can overwrite the old count, but a system that adds up every message it receives would count twice. You can also publish early, provisional results before the window closes, which is useful for live dashboards. The right choice depends on the use: an alert may prefer a fast estimate, while billing should wait longer and reconcile late events afterwards.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A consumer is down for an hour, then works through its backlog in five minutes. A chart of taps per minute uses processing time. What does it show?",
+      "options": [
+        "The correct historical pattern of taps",
+        "A gap followed by a false spike in activity",
+        "A steady line at the hourly average",
+        "Two copies of every tap from the outage"
+      ],
+      "answer": 1,
+      "explanation": "Processing time records when the system handled the events, so the outage looks like silence and the catch-up looks like a burst."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "The marker that estimates how far event time has progressed, and so when a window can be treated as complete, is called a ____.",
+      "answer": "watermark",
+      "acceptable": ["watermarks", "a watermark", "event-time watermark", "event time watermark"],
+      "explanation": "A watermark says the system believes it has seen all events up to a certain event time."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "You want to measure how long each shopper's visit lasts, where a visit ends after 30 minutes without activity. Which window fits?",
+      "options": [
+        "A tumbling window of 30 minutes",
+        "A hopping window of 30 minutes, starting every minute",
+        "One global window for all users",
+        "A session window per user with a 30-minute gap"
+      ],
+      "answer": 3,
+      "explanation": "Session windows grow with a user's activity and close after a gap, so they follow visits of any length."
+    },
+    {
+      "id": "q4",
+      "type": "true_false",
+      "prompt": "Increasing a watermark's allowance for disorder catches more late events without affecting how quickly results appear.",
+      "answer": false,
+      "explanation": "A larger allowance makes the watermark trail further behind, so every window waits longer before producing its result."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "A job reads eight partitions, and one stops receiving events entirely. No windows close, although the other seven are busy. Why?",
+      "options": [
+        "The operator follows the lowest watermark among its inputs, and the idle partition's is stuck",
+        "The seven busy partitions have used up the window's memory",
+        "Windows close only when every partition holds the same number of events",
+        "The idle partition is sending events with timestamps in the future"
+      ],
+      "answer": 0,
+      "explanation": "The combined watermark cannot pass the slowest input, so idle partitions must be detected and excluded."
+    },
+    {
+      "id": "q6",
+      "type": "ordering",
+      "prompt": "A job uses a 12:00 to 12:05 window, a two-minute disorder allowance, and extra time for late corrections. Order the events, first to last.",
+      "items": [
+        "The window publishes its first result",
+        "A tap stamped 12:04 arrives behind the watermark",
+        "A tap stamped 12:03 arrives and is counted normally",
+        "A corrected result for the window is published",
+        "An event stamped 12:07 moves the watermark to about 12:05"
+      ],
+      "answer": [2, 4, 0, 1, 3],
+      "explanation": "The window counts events until the watermark reaches its end, publishes, and then issues a correction when a late event arrives."
+    }
+  ]
+}

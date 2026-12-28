@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-28-pipeline-orchestration-backfills",
+  "date": "2026-12-28",
+  "title": "Data Pipeline Orchestration: DAGs, Idempotent Tasks, and Backfills",
+  "category": "system-design",
+  "lesson": "A warehouse is usually filled by a chain of batch jobs: extract yesterday's orders, clean them, join them to customers, then build a revenue table. The simplest way to run this is a set of cron jobs spaced apart, with cleaning at 01:00 and the join at 02:00. That works until the extract runs late one night. Cron only knows about the clock, so the join starts on time, reads incomplete data, and publishes wrong numbers without any error. An orchestrator such as Airflow or Dagster fixes this by tracking dependencies. You describe the pipeline as a directed acyclic graph, or DAG: each node is a task, and each edge says that one task needs another to finish first. A task normally starts only when everything upstream has succeeded, and tasks that don't depend on each other can run in parallel. The graph must have no cycles, because tasks waiting on each other could never start.\n\nThe orchestrator also retries failed tasks, which means any task may run more than once. A worker can even crash after writing its output but before reporting success. Tasks therefore need to be idempotent: running one twice should leave the same result as running it once. A task that simply appends rows fails this test, because a retry duplicates the data. The usual fix is to have each run own one slice of the output, such as a single day's partition, and replace that slice completely. The replacement should be atomic, so readers see either the old partition or the new one, never half of each. Merging rows on a unique key is another option, although a plain merge will not remove rows that should no longer exist.\n\nA good task also takes the period it is processing as a parameter instead of asking the clock. If the code computes \"yesterday\" from the current time, then rerunning Tuesday's failed job on Friday processes Thursday's data instead. If the orchestrator passes in the date to process, the rerun does the right work whenever it happens. This makes backfills possible. A backfill runs the pipeline over past periods, for example because a bug in the tax calculation was fixed or a new table needs two years of history. With idempotent tasks that take a date, a backfill is just the normal pipeline run many times with different dates. It also needs the raw input to still be available, which is a strong reason to keep an unmodified copy of source data.\n\nBackfills have their own risks. Launching 700 daily runs at once can overwhelm the source database or starve tonight's regular run, so limit how many run at the same time and give them separate capacity where possible. If each day builds on the day before, as with a running balance, the runs must go in date order. Tables downstream of the repaired one may need rebuilding too. Finally, a task that succeeds has not necessarily produced good data: an extract that returns zero rows can finish without an error. Add checks between steps, such as row counts, null rates, and unique keys, and stop the pipeline when an important check fails. A late table is usually less harmful than a wrong one that people trust.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Cleaning runs by cron at 01:00 and a join at 02:00. One night cleaning takes 90 minutes. What is the likely result?",
+      "options": [
+        "Cron delays the join until cleaning finishes",
+        "The join reads incomplete data and may publish wrong results without an error",
+        "Cron cancels the cleaning job at 02:00",
+        "The join is skipped until the next night"
+      ],
+      "answer": 1,
+      "explanation": "Cron starts jobs by the clock and knows nothing about dependencies, so the join runs on whatever data is there."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "A task that appends its output rows to a table is safe to retry as long as its input has not changed.",
+      "answer": false,
+      "explanation": "If the first attempt already wrote some or all of its rows, the retry appends them again and creates duplicates."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "Tuesday's run failed and you rerun it on Friday. The task computes the date to process as \"yesterday\" from the system clock. What happens?",
+      "options": [
+        "It processes the data that Tuesday's run missed",
+        "It processes Friday's data",
+        "It processes Thursday's data, and the gap from Tuesday's run remains",
+        "It processes every day from Tuesday to Friday"
+      ],
+      "answer": 2,
+      "explanation": "A date taken from the clock follows the time of the rerun, so the orchestrator should pass in the period to process."
+    },
+    {
+      "id": "q4",
+      "type": "ordering",
+      "prompt": "A tax bug corrupted a month of a daily revenue table. Order the steps of a safe repair, first to last.",
+      "items": [
+        "Backfill the affected dates with limited concurrency",
+        "Fix the bug in the transformation code",
+        "Rebuild the downstream tables that read from the revenue table",
+        "Test the fixed code on a single date and check the output"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "Fix the code, prove it on one date, repair the full range, and only then rebuild the tables that depend on it."
+    },
+    {
+      "id": "q5",
+      "type": "fill_blank",
+      "prompt": "Running a pipeline over past periods, for example to fill a new table with two years of history, is called a ____.",
+      "answer": "backfill",
+      "acceptable": ["backfilling", "back-fill", "back fill"],
+      "explanation": "A backfill reuses the normal pipeline for historical dates, which is why tasks should accept the date as a parameter."
+    },
+    {
+      "id": "q6",
+      "type": "mcq",
+      "prompt": "Which output strategy best makes a daily task idempotent, even when a corrected rerun should produce fewer rows than before?",
+      "options": [
+        "Append the new rows with a load timestamp",
+        "Insert only rows whose key is not already in the table",
+        "Merge on the unique key, updating matches and inserting the rest",
+        "Atomically replace the whole partition for that day"
+      ],
+      "answer": 3,
+      "explanation": "Replacing the partition also removes rows that should no longer exist, which appends and plain merges leave behind."
+    }
+  ]
+}

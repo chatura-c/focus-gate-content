@@ -214,6 +214,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 201 | 2026-12-26 | Separating Storage and Compute in Cloud Data Warehouses | `2026-12-26-storage-compute-separation` |
 | 202 | 2026-12-27 | Dimensional Modeling: Facts, Dimensions, and Star Schemas | `2026-12-27-dimensional-modeling-star-schema` |
 | 203 | 2026-12-27 | Slowly Changing Dimensions: Keeping History in a Warehouse | `2026-12-27-slowly-changing-dimensions` |
+| 204 | 2026-12-28 | Data Pipeline Orchestration: DAGs, Idempotent Tasks, and Backfills | `2026-12-28-pipeline-orchestration-backfills` |
+| 205 | 2026-12-28 | Event Time, Windows, and Watermarks in Stream Processing | `2026-12-28-event-time-windows-watermarks` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
