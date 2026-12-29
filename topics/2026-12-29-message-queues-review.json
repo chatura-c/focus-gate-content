@@ -1,0 +1,78 @@
+{
+  "id": "2026-12-29-message-queues-review",
+  "date": "2026-12-29",
+  "title": "Message Queues",
+  "category": "system-design",
+  "lesson": "A message queue is an intermediary that sits between a producer, the service creating work, and a consumer, the service that eventually does that work, storing messages until they're processed. Instead of a producer calling a consumer directly and waiting for a response, it just drops a message on the queue and moves on. This decouples the two services in time and in failure: the producer doesn't need the consumer to be available right now, and a consumer outage doesn't lose work, it just delays it, since the message sits safely in the queue until a consumer is ready to pick it up.\n\nQueues also smooth out bursty traffic. If requests spike far beyond what downstream consumers can handle in real time, a synchronous system falls over or drops requests. A queue absorbs the burst instead, buffering messages and letting a fixed pool of consumers drain them at a sustainable rate, exactly the same buffering role a queue plays in any producer-consumer system, just applied across service boundaries. Multiple consumer instances can also read from the same queue as competing consumers, each message going to exactly one of them, which is a natural way to horizontally scale processing capacity independent of the producer.\n\nDelivery isn't perfectly reliable in practice, so most queue systems describe their guarantee as at-least-once rather than exactly-once: a consumer pulls a message, and only once it finishes processing and sends an acknowledgment does the queue permanently remove that message. If the consumer crashes or times out before acknowledging, the queue assumes the message wasn't handled and redelivers it, which means the same message can occasionally be processed more than once. Because of that, consumers are generally written to be idempotent, safe to process the same message twice without a bad outcome, rather than relying on the queue to guarantee true exactly-once delivery, which is far harder to provide efficiently at scale.\n\nA message that a consumer repeatedly fails to process, say it keeps throwing an error, shouldn't be redelivered forever, since that can block the queue or waste resources retrying something that will never succeed. Most systems cap retries and then route the message to a dead-letter queue, a separate holding area for messages that couldn't be processed, so it can be inspected and fixed manually instead of silently vanishing or looping indefinitely. This is also where the point-to-point queue pattern, one consumer per message, is often contrasted with a pub/sub topic, where the same message is broadcast to every subscriber rather than consumed by just one, useful when several independent services all need to react to the same event.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A consumer charges a customer's card, then crashes before acknowledging the message. What will an at-least-once queue do?",
+      "options": [
+        "Delete the message, since the work was finished",
+        "Return the message to the producer",
+        "Undo the charge before retrying",
+        "Deliver the message again, so the charge may be attempted twice"
+      ],
+      "answer": 3,
+      "explanation": "The queue only knows that no acknowledgment arrived, so it redelivers the message whether or not the work was done."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "A consumer that can process the same message twice without a bad outcome is described as ____.",
+      "answer": "idempotent",
+      "acceptable": ["an idempotent consumer", "idempotent consumer", "idempotence", "idempotency"],
+      "explanation": "Idempotent consumers make the occasional duplicates of at-least-once delivery harmless."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "When an order is placed, the billing, shipping, and analytics services must each react to it. Which setup fits best?",
+      "options": [
+        "One queue that all three services read as competing consumers",
+        "A pub/sub topic with each service as a subscriber",
+        "A dead-letter queue shared by the three services",
+        "One queue read only by billing"
+      ],
+      "answer": 1,
+      "explanation": "A topic gives every subscriber its own copy, while competing consumers on one queue would each see only some of the orders."
+    },
+    {
+      "id": "q4",
+      "type": "true_false",
+      "prompt": "If producers send messages faster than consumers can process them all day, every day, a queue solves the problem by buffering the excess.",
+      "answer": false,
+      "explanation": "A queue absorbs temporary bursts, but under a permanent overload the backlog keeps growing until you add consumers or reduce the load."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "One malformed message makes its consumer throw an error on every attempt. What does a retry limit with a dead-letter queue achieve?",
+      "options": [
+        "It repairs the message so that the next attempt succeeds",
+        "It guarantees that the message is processed exactly once",
+        "It stops the endless retries and keeps the message for inspection",
+        "It sends the message to every other consumer at once"
+      ],
+      "answer": 2,
+      "explanation": "After the retry limit the message is set aside, so it no longer wastes capacity but is not lost either."
+    },
+    {
+      "id": "q6",
+      "type": "ordering",
+      "prompt": "A consumer crashes partway through a message in an at-least-once queue. Order the events, first to last.",
+      "items": [
+        "The queue delivers the message to another consumer",
+        "The first consumer crashes before acknowledging",
+        "The queue removes the message",
+        "The queue stops waiting for the acknowledgment",
+        "The first consumer receives the message",
+        "The second consumer finishes and acknowledges"
+      ],
+      "answer": [4, 1, 3, 0, 5, 2],
+      "explanation": "The message stays in the queue until some consumer acknowledges it, so a crash leads to redelivery instead of loss."
+    }
+  ]
+}

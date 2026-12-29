@@ -1,0 +1,77 @@
+{
+  "id": "2026-12-29-schema-evolution-registry",
+  "date": "2026-12-29",
+  "title": "Schema Evolution: Backward and Forward Compatibility, and Schema Registries",
+  "category": "system-design",
+  "lesson": "An orders service publishes events that a billing service and a warehouse pipeline both read. One day the orders team renames a field, and both readers break. The problem is hard to avoid by coordinating releases, because services deploy at different times, and a rolling deploy runs old and new code side by side. Stored data makes it harder still: a log or a data lake may hold events written years ago, in every format the team has ever used. So a change to a message format has to work across versions, in one or both of two directions.\n\nBackward compatibility means code using the new schema can read data written with the old one. Forward compatibility means code using the old schema can read data written with the new one. The direction tells you who can upgrade first. If a change is only backward compatible, upgrade the consumers first, since they can handle both old and new messages. If it is only forward compatible, upgrade the producers first, since existing consumers can cope with the new messages. A change that is compatible both ways is called fully compatible, and the two sides can then upgrade in any order.\n\nBinary formats have rules that make this practical. In Protocol Buffers, each field has a number, and the encoded message carries that number rather than the field's name. Old code skips numbers it does not recognize, and new code sees a default value when a field is absent. Renaming a field is therefore safe in the binary format, but reusing a deleted field's number is dangerous, because old data would be read as the wrong field. Deleted numbers should be marked as reserved. Avro works differently: the encoded data holds no field numbers or names, so a reader needs the schema the data was written with as well as its own. It matches fields by name, ignores extra ones, and fills in missing ones from defaults. If a new Avro field has no default, a reader using the new schema fails on old data.\n\nA schema registry is a service that stores every version of each schema and checks new ones against a chosen compatibility rule. Producers commonly attach a small schema ID to each message, and consumers use it to fetch and cache the matching schema. If a proposed version breaks the rule, the registry refuses to register it, and running the same check in CI catches the mistake before deployment. The registry only checks structure, though. Changing an amount from dollars to cents keeps the same type and passes every check, yet it corrupts every report that uses it. For a change like that, add a new field such as amount_cents, fill both for a while, move the readers over, and then remove the old one. If the change is too large for that, publish to a new topic and migrate consumers to it.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A schema change is backward compatible but not forward compatible. Which rollout is safe?",
+      "options": [
+        "Upgrade the producers first, then the consumers",
+        "Upgrade both in any order",
+        "Upgrade the consumers first, then the producers",
+        "Neither side can be upgraded without downtime"
+      ],
+      "answer": 2,
+      "explanation": "Upgraded consumers can read both old and new messages, while old consumers might fail on messages from an upgraded producer."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "When code using an old schema can read data written with a newer schema, the change is ____ compatible.",
+      "answer": "forward",
+      "acceptable": ["forwards", "forward-compatible", "forward compatible", "forwards compatible"],
+      "explanation": "Forward compatibility means existing readers can cope with data from a future version of the schema."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "A Protocol Buffers message once had a string field numbered 4, since deleted. A developer gives number 4 to a new string field. What can go wrong?",
+      "options": [
+        "Old stored messages show the deleted field's value in the new field",
+        "Every message becomes larger because the number is stored twice",
+        "Old consumers reject any message that contains the number 4",
+        "Nothing, because fields are matched by name in the binary format"
+      ],
+      "answer": 0,
+      "explanation": "The encoding identifies fields by number, so old data under number 4 is read as the new field, which is why deleted numbers should be reserved."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "A team adds a field with no default to an Avro schema. A consumer using the new schema then replays last year's events. What happens?",
+      "options": [
+        "The field is filled with an empty string",
+        "Reading fails, because old events lack the field and there is no default to use",
+        "The old events are rewritten to match the new schema",
+        "The consumer skips the field and carries on"
+      ],
+      "answer": 1,
+      "explanation": "Avro fills a field missing from the written data using the reader's default, so without one it cannot build the record."
+    },
+    {
+      "id": "q5",
+      "type": "true_false",
+      "prompt": "If a new schema version passes the registry's compatibility check, consumers will still interpret the data correctly.",
+      "answer": false,
+      "explanation": "The registry checks structure only, so a change of meaning such as dollars to cents can pass and still corrupt results."
+    },
+    {
+      "id": "q6",
+      "type": "ordering",
+      "prompt": "You need to replace a dollar field, amount, with amount_cents without breaking any consumers. Order the steps, first to last.",
+      "items": [
+        "Move each consumer over to reading amount_cents",
+        "Remove amount from the schema",
+        "Add amount_cents to the schema as an optional field",
+        "Confirm that no consumer still reads amount",
+        "Have producers fill in both fields"
+      ],
+      "answer": [2, 4, 0, 3, 1],
+      "explanation": "Both fields must carry data while consumers migrate, and the old one can go only once nothing reads it."
+    }
+  ]
+}

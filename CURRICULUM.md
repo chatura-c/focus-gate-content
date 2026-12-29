@@ -216,6 +216,7 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 203 | 2026-12-27 | Slowly Changing Dimensions: Keeping History in a Warehouse | `2026-12-27-slowly-changing-dimensions` |
 | 204 | 2026-12-28 | Data Pipeline Orchestration: DAGs, Idempotent Tasks, and Backfills | `2026-12-28-pipeline-orchestration-backfills` |
 | 205 | 2026-12-28 | Event Time, Windows, and Watermarks in Stream Processing | `2026-12-28-event-time-windows-watermarks` |
+| 206 | 2026-12-29 | Schema Evolution: Backward and Forward Compatibility, and Schema Registries | `2026-12-29-schema-evolution-registry` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
@@ -227,6 +228,7 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 2026-11-26 | Database Sharding (orig. `2026-08-21-database-sharding`) | `2026-11-26-database-sharding-review` | Same lesson text, fresh questions covering range-partition hotspots, replication vs sharding, tenant-based shard keys, scatter-gather, and the scale-up-then-shard progression. |
 | 2026-12-10 | Rate Limiting (orig. `2026-08-25-rate-limiting`) | `2026-12-10-rate-limiting-review` | Same lesson text, fresh questions covering leaky bucket for burst-intolerant downstreams, sliding window log memory cost, token bucket capacity vs long-run rate, sliding window counter weighting, and the fixed-window boundary burst. |
 | 2026-12-20 | Circuit Breakers (orig. `2026-08-27-circuit-breakers`) | `2026-12-20-circuit-breakers-review` | Same lesson text, fresh questions covering failed half-open trials, slowness as a cascade trigger, fallbacks while open, the open state, and threshold/window tuning. |
+| 2026-12-29 | Message Queues (orig. `2026-08-26-message-queues`) | `2026-12-29-message-queues-review` | Same lesson text, fresh questions covering crash-before-ack redelivery, idempotent consumers, topic vs competing consumers, sustained overload, and retry limits with a DLQ. |
 
 Note: 2026-08-22 through 2026-08-25 were already filled by hand-seeded content (see `README.md`),
 so this run's topics were scheduled for 2026-08-26, the next open date, rather than colliding with

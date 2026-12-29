@@ -1475,5 +1475,19 @@
     "title": "Event Time, Windows, and Watermarks in Stream Processing",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-29-schema-evolution-registry",
+    "date": "2026-12-29",
+    "title": "Schema Evolution: Backward and Forward Compatibility, and Schema Registries",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-29-message-queues-review",
+    "date": "2026-12-29",
+    "title": "Message Queues",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]
