@@ -1489,5 +1489,19 @@
     "title": "Message Queues",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-30-stream-joins-state",
+    "date": "2026-12-30",
+    "title": "Stream Joins: Windows, Lookup Tables, and Managed State",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-30-serialization-formats",
+    "date": "2026-12-30",
+    "title": "Serialization Formats: JSON, Protocol Buffers, Avro, and Zero-Copy",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

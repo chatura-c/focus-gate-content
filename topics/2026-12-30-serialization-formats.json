@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-30-serialization-formats",
+  "date": "2026-12-30",
+  "title": "Serialization Formats: JSON, Protocol Buffers, Avro, and Zero-Copy",
+  "category": "system-design",
+  "lesson": "An object in memory is full of pointers that mean nothing to another machine, so before you send or store it you must turn it into a sequence of bytes. That is serialization, and reading it back is deserialization. JSON is the usual starting point because people can read it and nearly every language supports it. Its costs show up at volume. Every record repeats every field name, numbers are written as text, and raw bytes must be encoded as text, usually with Base64, which adds about a third to their size. JSON also does not say how precise numbers are. JavaScript's standard parser reads them as 64-bit floating point, so integers above 2^53 can silently change. This is why many APIs send large IDs as strings.\n\nSchema-based binary formats remove the repetition. In Protocol Buffers, you declare each field with a type and a number, and a message carries the number instead of the name. Integers of the common types use a variable-length encoding called a varint, which stores 7 bits of the value in each byte and uses the eighth to say whether more bytes follow. The value 1 takes one byte and 300 takes two. Field numbers 1 to 15 fit with their type marker in a single byte, so give those to the fields you send most often. One trap is that a negative number in an int32 field takes ten bytes. The sint32 type avoids this by first mapping small negative numbers to small positive ones, a trick called zigzag encoding.\n\nAvro goes further and writes only the values, one after another, in the order the schema lists them. This is very compact, but the bytes cannot be decoded without the schema that wrote them. That suits large files, where the schema is stored once in the header and followed by millions of records. Another family, including FlatBuffers and Cap'n Proto, aims at decoding cost. It lays out data so that a program can read a field directly from the received buffer, without first building a full set of objects. This is often called zero-copy access. It helps when messages are large and you need only a few fields, but the messages are often bigger than their Protocol Buffers equivalents because of offsets and padding.\n\nTo choose, look at who reads the data and where the time goes. JSON is a sensible default for public APIs and low-volume traffic, and compression removes much of the cost of its repeated names, though it takes CPU time and does not remove the parsing work. Binary formats pay off between internal services at high volume, at the price of needing the schema and tools to inspect a message. For analytics over many rows, a columnar file format such as Parquet is usually better than any of these row-by-row formats. Two cautions apply everywhere. Do not assume that equal messages always produce identical bytes: JSON key order can vary, and Protocol Buffers does not promise a stable output, so be careful when hashing or signing. And avoid language-native formats such as Python's pickle for data you do not trust, because loading it can run an attacker's code.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "An API returns 64-bit IDs as JSON numbers. A browser client sometimes requests a record with a slightly different ID. What is the likely cause?",
+      "options": [
+        "JSON limits numbers to 32 bits",
+        "Compression changed the last digits",
+        "JavaScript parsed the ID as a floating-point number and lost precision above 2^53",
+        "The keys in the JSON object were reordered"
+      ],
+      "answer": 2,
+      "explanation": "JavaScript numbers cannot represent every integer above 2^53, so large IDs are safer as strings."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "Protocol Buffers stores small integers in fewer bytes by using 7 bits of each byte for the value and one to signal whether more follow. This encoding is called a ____.",
+      "answer": "varint",
+      "acceptable": ["variable-length integer", "variable length integer", "varints", "variable-length encoding", "variable length encoding", "base 128 varint"],
+      "explanation": "A varint lets the value 1 take one byte and 300 take two, instead of a fixed four or eight."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "A Protocol Buffers field holds temperature changes, which are often small negative numbers. Which type encodes them most compactly?",
+      "options": [
+        "int32",
+        "sint32",
+        "string",
+        "int64"
+      ],
+      "answer": 1,
+      "explanation": "sint32 uses zigzag encoding, so small negative values stay short, while int32 and int64 spend ten bytes on any negative number."
+    },
+    {
+      "id": "q4",
+      "type": "true_false",
+      "prompt": "Avro-encoded records can be decoded without the writer's schema, because each value carries its field name.",
+      "answer": false,
+      "explanation": "Avro writes only the values in schema order, so the reader must have the schema that was used to write them."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "A service receives large messages, reads two fields from each, and spends most of its CPU time deserializing. Which change targets that cost most directly?",
+      "options": [
+        "Switch to a format such as FlatBuffers that allows fields to be read directly from the buffer",
+        "Compress the messages with gzip",
+        "Give the fields shorter JSON names",
+        "Encode the messages in Base64"
+      ],
+      "answer": 0,
+      "explanation": "Zero-copy formats avoid building objects for the whole message, while compression would add CPU work."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "Hashing the serialized bytes is a reliable way to check whether two Protocol Buffers messages from different programs are equal.",
+      "answer": false,
+      "explanation": "Protocol Buffers does not guarantee the same bytes for equal messages across languages or library versions, so the hashes can differ."
+    }
+  ]
+}

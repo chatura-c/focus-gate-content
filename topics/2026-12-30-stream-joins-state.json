@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-30-stream-joins-state",
+  "date": "2026-12-30",
+  "title": "Stream Joins: Windows, Lookup Tables, and Managed State",
+  "category": "system-design",
+  "lesson": "An ad system produces two streams: one event when an ad is shown, and another when someone clicks it. To measure which ads work, you must match each click to its impression. In a database this is an ordinary join, because both tables are sitting there in full. In a stream, the two halves arrive at different times, and either one may come first. The processor has to remember each event while it waits for a partner, and that memory is called state. Since a stream never ends, remembering everything would need storage that grows forever, so the main design question is how long to wait.\n\nA stream-stream join answers it with a time bound, such as \"match a click with an impression shown up to one hour earlier.\" The processor buffers events from both sides, keyed by the ad impression ID. When an event arrives, it looks in the other side's buffer for matches. Once the watermark, the processor's estimate of how far event time has progressed, shows that no match can still arrive, the buffered event can be discarded. A longer bound catches more matches but holds more state. If you also want impressions that were never clicked, that result can normally be confirmed only after the bound has passed, because until then a click might still turn up.\n\nA stream-table join is different: each event is enriched with the current value for a key, such as adding a customer's plan to each order. Calling the customer database for every event is simple, but it adds latency and can overload that database. A common alternative is to feed the table's changes into the processor, often through change data capture, and keep a local copy that is updated as changes arrive. The catch is timing. If a customer upgraded at noon and you replay last week's orders against today's copy, old orders get the new plan. When history matters, keep versions of each row with their valid times and look up the version that applied at the order's event time. This is called a temporal join.\n\nJoins run in parallel, so events with the same key must reach the same worker. Both inputs need to be partitioned by the join key in the same way, meaning the same partitioning function and the same number of partitions. If they are not, one or both must be repartitioned, which sends data over the network. One very popular key can still overload a single worker. If the table side is small, you can avoid all this by giving every worker a full copy. Finally, state must survive crashes. Processors keep it in memory or on local disk for speed, and protect it with periodic checkpoints to durable storage, as Flink does, or by logging each change to a replicated topic, as Kafka Streams does. More state means slower recovery, which is another reason to keep the time bound as short as the problem allows.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Why does a join between two unbounded streams normally need a time bound?",
+      "options": [
+        "Events without timestamps cannot be compared",
+        "Without one, the processor would have to keep every event forever in case a match arrives",
+        "Each key may appear only once per window",
+        "It guarantees that both streams arrive in order"
+      ],
+      "answer": 1,
+      "explanation": "The bound tells the processor when a buffered event can no longer match, so its state can be discarded."
+    },
+    {
+      "id": "q2",
+      "type": "true_false",
+      "prompt": "With a one-hour bound for matching clicks, a processor can report an impression as \"never clicked\" with confidence as soon as the impression arrives.",
+      "answer": false,
+      "explanation": "A matching click could still arrive during the hour, so the absence of one is only known after the bound has passed."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "You replay last month's orders through a job that adds each customer's plan from a local table of current values. What goes wrong?",
+      "options": [
+        "Orders from customers who have since changed plans get the wrong plan",
+        "The replay fails because tables cannot be joined to old events",
+        "Every order is matched twice",
+        "Nothing, because the table is up to date"
+      ],
+      "answer": 0,
+      "explanation": "Current values do not describe the past, so a correct replay needs the version that was valid at each order's event time."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "Orders are partitioned by order ID and payments by customer ID. You want to join them on order ID across many workers. What is needed first?",
+      "options": [
+        "Put both streams on a single worker",
+        "Increase the time bound of the join",
+        "Repartition the payments by order ID, to match the orders",
+        "Sort both streams by customer ID"
+      ],
+      "answer": 2,
+      "explanation": "Matching events can only meet if both streams send the same join key to the same worker."
+    },
+    {
+      "id": "q5",
+      "type": "ordering",
+      "prompt": "An impression arrives and its click comes 10 minutes later. Order what a stream-stream join with a one-hour bound does, first to last.",
+      "items": [
+        "Emit the joined result",
+        "Store the impression in state under its ID",
+        "Discard the impression once the watermark passes its bound",
+        "Receive the click and look up its ID in the impression buffer"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "The impression waits in state, the click finds it and produces a result, and the state is cleaned up when no more matches are possible."
+    },
+    {
+      "id": "q6",
+      "type": "fill_blank",
+      "prompt": "Looking up the version of a table row that was valid at the event's own time, not the latest version, is called a ____ join.",
+      "answer": "temporal",
+      "acceptable": ["temporal join", "temporal table", "point-in-time", "point in time", "as-of", "as of"],
+      "explanation": "A temporal join uses versioned rows so that each event is enriched with the values that applied when it happened."
+    }
+  ]
+}

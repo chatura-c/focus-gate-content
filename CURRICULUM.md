@@ -217,6 +217,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 204 | 2026-12-28 | Data Pipeline Orchestration: DAGs, Idempotent Tasks, and Backfills | `2026-12-28-pipeline-orchestration-backfills` |
 | 205 | 2026-12-28 | Event Time, Windows, and Watermarks in Stream Processing | `2026-12-28-event-time-windows-watermarks` |
 | 206 | 2026-12-29 | Schema Evolution: Backward and Forward Compatibility, and Schema Registries | `2026-12-29-schema-evolution-registry` |
+| 207 | 2026-12-30 | Stream Joins: Windows, Lookup Tables, and Managed State | `2026-12-30-stream-joins-state` |
+| 208 | 2026-12-30 | Serialization Formats: JSON, Protocol Buffers, Avro, and Zero-Copy | `2026-12-30-serialization-formats` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 
