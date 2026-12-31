@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-31-data-quality-contracts",
+  "date": "2026-12-31",
+  "title": "Data Quality: Pipeline Checks, Quarantine, and Data Contracts",
+  "category": "system-design",
+  "lesson": "When a web service breaks, users see errors and someone gets paged. When a data pipeline breaks, it often keeps running and produces wrong numbers. Suppose a checkout team starts recording order amounts in cents when they used to be in dollars. Every job still succeeds, but the revenue dashboard is now 100 times too high. Nothing crashed, so ordinary job monitoring sees no problem. Data quality work is about catching this kind of silent failure before people or other systems act on the result.\n\nThe basic tool is an automated check that runs against the data itself. Some checks look at individual rows: an order ID must not be missing, an amount must not be negative, a status must be one of a known list. Others look at a whole table. Uniqueness checks catch rows that were loaded twice. Referential checks confirm that every order points to a customer that exists. Freshness checks ask how old the newest data is, and volume checks ask whether today's row count is close to normal. Freshness and volume matter because missing data breaks no row-level rule: a table that received nothing today contains no bad rows.\n\nNext, decide what happens when a check fails. For serious problems, stop the pipeline so that bad data is not published. A common way to do this is write-audit-publish: write the new data to a staging area that readers cannot see, run the checks there, and make it visible only if they pass. Readers then see slightly old data, which is usually better than wrong data. If only a few rows are bad, you can move them to a quarantine table for inspection and let the rest through, as long as someone is told that the result is incomplete. For minor oddities, just send a warning. If every small deviation blocks the pipeline or pages someone, people soon start ignoring the alerts.\n\nChecks at the end of a pipeline find problems late, after the producer has already shipped the change. A data contract moves the agreement to the source. It is an explicit, versioned description of what a producer promises: the fields and their types, what they mean (including units), how fresh the data will be, and who owns it. Much of it can be enforced automatically, for example by failing the producer's build when a change removes a promised field. A schema alone would not have caught the change from dollars to cents, because the field is still a number. That takes a documented meaning, plus a check on the values, such as whether the average order is within its usual range. Contracts cost effort to agree and maintain, so start with the few datasets that many teams depend on.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "An upstream service stops sending events, but last night's load job finishes successfully with zero new rows. Which check is most likely to catch this?",
+      "options": [
+        "A check that order IDs are never missing",
+        "A check that amounts are not negative",
+        "A volume check comparing today's row count with normal",
+        "A uniqueness check on order ID"
+      ],
+      "answer": 2,
+      "explanation": "Row-level rules pass when there are no rows to test, so missing data has to be caught by checking volume or freshness."
+    },
+    {
+      "id": "q2",
+      "type": "ordering",
+      "prompt": "Order the steps of the write-audit-publish pattern for a healthy batch, first to last.",
+      "items": [
+        "Run the quality checks on the staged data",
+        "Readers start seeing the new data",
+        "Write the new batch to a staging area hidden from readers",
+        "Publish the batch because the checks passed"
+      ],
+      "answer": [2, 0, 3, 1],
+      "explanation": "Data is written out of sight, checked there, and made visible only after it passes, so readers never see an unchecked batch."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "If a producer switches a numeric amount field from dollars to cents, a check that validates only field names and types will catch the change.",
+      "answer": false,
+      "explanation": "The field is still a number with the same name, so only a check on the values or an agreement about units can reveal the change."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "In a batch of 2 million orders, 40 rows have an unreadable date. The report is still useful without them. What is a sensible response?",
+      "options": [
+        "Fill in today's date for those rows and publish",
+        "Quarantine the 40 rows, publish the rest, and notify the owner",
+        "Drop the rows silently, since 40 is a tiny number",
+        "Delete the whole batch and skip that day"
+      ],
+      "answer": 1,
+      "explanation": "Quarantine keeps the bad rows for investigation while the good data flows, and the notice tells people that the result is incomplete."
+    },
+    {
+      "id": "q5",
+      "type": "fill_blank",
+      "prompt": "An explicit, versioned agreement in which a producer promises the fields, meaning, freshness, and ownership of a dataset is called a data ____.",
+      "answer": "contract",
+      "acceptable": ["data contract", "contracts", "data contracts"],
+      "explanation": "A data contract makes the producer's promises explicit, so breaking changes can be caught at the source before consumers are affected."
+    },
+    {
+      "id": "q6",
+      "type": "mcq",
+      "prompt": "A team makes all 300 of its checks block the pipeline and page someone, including checks for tiny deviations. What is the most likely result?",
+      "options": [
+        "People start ignoring alerts, including the serious ones",
+        "Producers can no longer change their schemas",
+        "Bad data reaches readers sooner than before",
+        "Freshness checks become unnecessary"
+      ],
+      "answer": 0,
+      "explanation": "Constant low-value alerts train people to tune them out, so blocking and paging should be kept for problems that matter."
+    }
+  ]
+}

@@ -219,6 +219,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 206 | 2026-12-29 | Schema Evolution: Backward and Forward Compatibility, and Schema Registries | `2026-12-29-schema-evolution-registry` |
 | 207 | 2026-12-30 | Stream Joins: Windows, Lookup Tables, and Managed State | `2026-12-30-stream-joins-state` |
 | 208 | 2026-12-30 | Serialization Formats: JSON, Protocol Buffers, Avro, and Zero-Copy | `2026-12-30-serialization-formats` |
+| 209 | 2026-12-31 | Data Quality: Pipeline Checks, Quarantine, and Data Contracts | `2026-12-31-data-quality-contracts` |
+| 210 | 2026-12-31 | Feature Stores: Serving the Same Data to Training and Production | `2026-12-31-feature-stores` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

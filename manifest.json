@@ -1503,5 +1503,19 @@
     "title": "Serialization Formats: JSON, Protocol Buffers, Avro, and Zero-Copy",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2026-12-31-data-quality-contracts",
+    "date": "2026-12-31",
+    "title": "Data Quality: Pipeline Checks, Quarantine, and Data Contracts",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2026-12-31-feature-stores",
+    "date": "2026-12-31",
+    "title": "Feature Stores: Serving the Same Data to Training and Production",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]
