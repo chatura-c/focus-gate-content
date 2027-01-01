@@ -1,0 +1,76 @@
+{
+  "id": "2027-01-01-retrieval-augmented-generation",
+  "date": "2027-01-01",
+  "title": "Retrieval-Augmented Generation (RAG): Chunking, Hybrid Search, and Grounded Answers",
+  "category": "system-design",
+  "lesson": "A large language model learns from text that was available when it was trained. It has not seen your company's internal documents, and it does not know what changed last week. Asked about them, it may produce a confident answer that is wrong. Retrieval-augmented generation, or RAG, works around this by searching for relevant text first and putting what it finds into the prompt, along with the question. The model then answers from the supplied text instead of relying only on memory. To update what the system knows, you update the documents in the search index, with no need to retrain the model.\n\nA RAG system has two paths. The indexing path runs ahead of time. It splits documents into passages called chunks, and turns each chunk into an embedding, a list of numbers placed so that texts with similar meanings are close together. The embeddings go into a vector index along with the chunk text and details such as its source. The query path runs for each question. It embeds the question with the same embedding model, finds the closest chunks, builds a prompt from them, and asks the language model for an answer. Chunk size matters here. If chunks are too large, one embedding has to represent several subjects and matches become vague. If they are too small, a chunk may lose the context that makes it understandable, such as which product a sentence refers to. Splitting at headings or paragraphs, with a little overlap between neighbors, is a common starting point.\n\nVector search is good at matching meaning, so \"reset my login\" can find a page titled \"Password recovery\". It can be weak on exact strings such as the error code E4512. Keyword search has the opposite strengths, so many systems use hybrid search, which runs both and merges the two lists. A second stage called a reranker can then improve the order. It reads the question and each candidate together, which is more accurate than comparing embeddings but too slow to run on every document. So the first stage quickly finds perhaps 100 candidates, and the reranker picks the best few for the prompt.\n\nWhen an answer is wrong, find out which half failed. If the right chunk was never retrieved, a better prompt will not fix it; the work belongs in chunking or search. If the right chunk was in the prompt and the model ignored or misread it, the problem is in generation. Measuring the two separately, using a set of test questions with known source passages, makes this clear. RAG reduces made-up answers but does not eliminate them, so it helps to show sources and to tell the model to say when the supplied text does not contain the answer. Security needs care too. Retrieval must return only documents that the person asking is allowed to read, and this check belongs in the search step. Once a private passage is in the prompt, telling the model to keep it secret is not reliable protection.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A company's refund policy changes. What does its RAG-based support assistant need in order to answer with the new policy?",
+      "options": [
+        "The language model must be retrained on the new policy",
+        "Each user must start a new account",
+        "The embedding model must be replaced",
+        "The updated document must be re-indexed in place of the old one"
+      ],
+      "answer": 3,
+      "explanation": "The model answers from retrieved text, so updating the indexed document updates what the system knows."
+    },
+    {
+      "id": "q2",
+      "type": "ordering",
+      "prompt": "Order what happens when a user asks a RAG system a question, first to last.",
+      "items": [
+        "The best chunks are placed in a prompt with the question",
+        "The question is turned into an embedding",
+        "The language model writes an answer",
+        "The index returns the chunks closest to the question"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "Retrieval has to finish before generation, because the model answers from the chunks included in its prompt."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "Users report that searching for the error code \"E4512\" returns general troubleshooting pages instead of the page that mentions that code. The system uses only vector search. What is the most direct fix?",
+      "options": [
+        "Ask the language model to think harder",
+        "Add keyword search and merge its results with the vector results",
+        "Make every chunk as large as a whole document",
+        "Remove the source details stored with each chunk"
+      ],
+      "answer": 1,
+      "explanation": "Keyword search matches exact strings well, which covers a known weakness of searching by meaning."
+    },
+    {
+      "id": "q4",
+      "type": "fill_blank",
+      "prompt": "A second-stage model that reads the question together with each candidate chunk and puts the candidates in a better order is called a ____.",
+      "answer": "reranker",
+      "acceptable": ["re-ranker", "reranking model", "re-ranking model", "cross-encoder"],
+      "explanation": "Reading both texts together is more accurate but slow, so it is used only on a short list of candidates."
+    },
+    {
+      "id": "q5",
+      "type": "mcq",
+      "prompt": "An answer is wrong, and the logs show that the passage containing the correct answer was never retrieved. Where should you look first?",
+      "options": [
+        "Chunking and search",
+        "The wording of the prompt",
+        "The language model's size",
+        "The format of the source links"
+      ],
+      "answer": 0,
+      "explanation": "The model was never given the passage, so the failure happened in retrieval, before any text was generated."
+    },
+    {
+      "id": "q6",
+      "type": "true_false",
+      "prompt": "It is safe to retrieve documents the user is not allowed to read, as long as the prompt tells the model not to reveal them.",
+      "answer": false,
+      "explanation": "A model may not follow such an instruction reliably, so permissions must be enforced before the text reaches the prompt."
+    }
+  ]
+}

@@ -1517,5 +1517,19 @@
     "title": "Feature Stores: Serving the Same Data to Training and Production",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2027-01-01-model-serving",
+    "date": "2027-01-01",
+    "title": "Model Serving: Batch vs Online Inference, Dynamic Batching, and Safe Rollout",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2027-01-01-retrieval-augmented-generation",
+    "date": "2027-01-01",
+    "title": "Retrieval-Augmented Generation (RAG): Chunking, Hybrid Search, and Grounded Answers",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

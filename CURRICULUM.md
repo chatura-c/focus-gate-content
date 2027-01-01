@@ -221,6 +221,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 208 | 2026-12-30 | Serialization Formats: JSON, Protocol Buffers, Avro, and Zero-Copy | `2026-12-30-serialization-formats` |
 | 209 | 2026-12-31 | Data Quality: Pipeline Checks, Quarantine, and Data Contracts | `2026-12-31-data-quality-contracts` |
 | 210 | 2026-12-31 | Feature Stores: Serving the Same Data to Training and Production | `2026-12-31-feature-stores` |
+| 211 | 2027-01-01 | Model Serving: Batch vs Online Inference, Dynamic Batching, and Safe Rollout | `2027-01-01-model-serving` |
+| 212 | 2027-01-01 | Retrieval-Augmented Generation (RAG): Chunking, Hybrid Search, and Grounded Answers | `2027-01-01-retrieval-augmented-generation` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

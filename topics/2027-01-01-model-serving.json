@@ -1,0 +1,76 @@
+{
+  "id": "2027-01-01-model-serving",
+  "date": "2027-01-01",
+  "title": "Model Serving: Batch vs Online Inference, Dynamic Batching, and Safe Rollout",
+  "category": "system-design",
+  "lesson": "Training produces a model, which is essentially a large file of numbers. Model serving is the work of running that file against real inputs and returning predictions, a step called inference. The first design question is when to run it. With batch inference, a scheduled job scores many inputs at once and saves the results, so the product only has to look them up. This is cheap and simple, and it suits something like a nightly list of recommended films. With online inference, the model runs while the request waits. That is necessary when the input is not known in advance, such as the text of a search query, or when the answer depends on what just happened, such as whether to approve a payment.\n\nOnline inference often runs on GPUs, which are fast because they do thousands of calculations in parallel. A GPU that handles one small request at a time leaves most of that capacity unused, yet costs the same per hour. Dynamic batching addresses this. The server holds incoming requests for a very short time, groups them, and runs the whole group through the model together. Two settings control it: a maximum batch size and a maximum wait. Suppose the limits are 32 requests or 5 milliseconds. Under heavy traffic the batch fills almost immediately, and under light traffic a request waits at most about 5 milliseconds before its batch is sent. Larger batches usually raise throughput, but each request may then take longer, so the limits are chosen to fit the latency target.\n\nScaling has a complication that ordinary web services mostly avoid: slow starts. A new replica may have to obtain a GPU machine, download several gigabytes of model weights, and load them into GPU memory before it can answer anything. That can take minutes, so scaling up only after traffic has spiked may be too late. Common remedies are keeping some spare replicas warm, storing the weights close to the machines, and scaling on an early signal such as the number of queued requests. A replica should report itself ready only once the model is loaded. It also helps to plan a fallback, such as a smaller model or a simple rule, for when the main model is slow or unavailable.\n\nReleasing a new model is risky in an unusual way, because a bad model does not crash. It returns well-formed answers that happen to be worse. Teams therefore store each model as a numbered version in a model registry, which makes it possible to roll back quickly. A common first step is a shadow deployment: the new model receives a copy of live traffic and its predictions are logged, but users still get the old model's answers. This tests speed and stability and shows where the two models disagree. It cannot show how users would react to the new answers, so the next step is usually a canary release or an A/B test on a small share of real users. Monitoring continues after launch, because the world changes and a model trained on last year's data can slowly become less accurate, a problem known as drift.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "Which of these is the best fit for batch inference rather than online inference?",
+      "options": [
+        "Deciding whether to approve a card payment at checkout",
+        "Ranking results for a search query the user just typed",
+        "Preparing a weekly email of suggested products for every customer",
+        "Translating a message while two people are chatting"
+      ],
+      "answer": 2,
+      "explanation": "The customers are known in advance and nobody is waiting, so the suggestions can be computed ahead of time by a scheduled job."
+    },
+    {
+      "id": "q2",
+      "type": "mcq",
+      "prompt": "A server uses dynamic batching with a maximum of 32 requests and a maximum wait of 5 ms. Traffic is very light and a single request arrives. What happens?",
+      "options": [
+        "It runs after about 5 ms, even though the batch is not full",
+        "It waits until 31 more requests arrive",
+        "It is rejected because the batch is too small",
+        "It is copied 32 times to fill the batch"
+      ],
+      "answer": 0,
+      "explanation": "The maximum wait sends a partly filled batch on its way, which limits the delay when traffic is light."
+    },
+    {
+      "id": "q3",
+      "type": "true_false",
+      "prompt": "A shadow deployment can show whether users prefer the new model's answers to the old model's.",
+      "answer": false,
+      "explanation": "Users never see the shadow model's answers, so measuring their reaction takes a canary release or an A/B test."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "A model service adds replicas when traffic spikes, but requests still time out for several minutes. New replicas must each download and load 20 GB of weights. Which change helps most?",
+      "options": [
+        "Mark replicas as ready before the weights have loaded",
+        "Keep a few spare replicas running with the model already loaded",
+        "Log every prediction to the data warehouse",
+        "Increase the maximum wait used for batching"
+      ],
+      "answer": 1,
+      "explanation": "Warm replicas can absorb the spike at once, while the slow-starting ones are still loading."
+    },
+    {
+      "id": "q5",
+      "type": "fill_blank",
+      "prompt": "A model's accuracy slowly falls after launch because real-world data no longer resembles its training data. This problem is known as ____.",
+      "answer": "drift",
+      "acceptable": ["model drift", "data drift", "concept drift"],
+      "explanation": "The model stays the same while the world changes, so its quality needs monitoring long after release."
+    },
+    {
+      "id": "q6",
+      "type": "ordering",
+      "prompt": "Order these steps for releasing a new model, from least to most exposure to users.",
+      "items": [
+        "Send a small share of users the new model's answers",
+        "Register the trained model as a new version",
+        "Send all users the new model's answers",
+        "Run it on copied live traffic and only log its predictions"
+      ],
+      "answer": [1, 3, 0, 2],
+      "explanation": "Each step adds exposure only after the previous one looks safe, and the registered old version remains available for rollback."
+    }
+  ]
+}
