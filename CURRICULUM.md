@@ -223,6 +223,8 @@ Seeded by hand on 2026-08-20 (see `README.md` — seed content, not generated).
 | 210 | 2026-12-31 | Feature Stores: Serving the Same Data to Training and Production | `2026-12-31-feature-stores` |
 | 211 | 2027-01-01 | Model Serving: Batch vs Online Inference, Dynamic Batching, and Safe Rollout | `2027-01-01-model-serving` |
 | 212 | 2027-01-01 | Retrieval-Augmented Generation (RAG): Chunking, Hybrid Search, and Grounded Answers | `2027-01-01-retrieval-augmented-generation` |
+| 213 | 2027-01-02 | LLM Serving: Tokens, the KV Cache, and Continuous Batching | `2027-01-02-llm-serving-kv-cache-batching` |
+| 214 | 2027-01-02 | AI Agents: Tool Calls, Loops, and Guardrails | `2027-01-02-ai-agents-tool-calling` |
 
 ## Repetitions (spaced re-quizzes, not new concepts)
 

@@ -1531,5 +1531,19 @@
     "title": "Retrieval-Augmented Generation (RAG): Chunking, Hybrid Search, and Grounded Answers",
     "category": "system-design",
     "questionCount": 6
+  },
+  {
+    "id": "2027-01-02-llm-serving-kv-cache-batching",
+    "date": "2027-01-02",
+    "title": "LLM Serving: Tokens, the KV Cache, and Continuous Batching",
+    "category": "system-design",
+    "questionCount": 6
+  },
+  {
+    "id": "2027-01-02-ai-agents-tool-calling",
+    "date": "2027-01-02",
+    "title": "AI Agents: Tool Calls, Loops, and Guardrails",
+    "category": "system-design",
+    "questionCount": 6
   }
 ]

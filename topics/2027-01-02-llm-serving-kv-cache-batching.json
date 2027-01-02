@@ -1,0 +1,76 @@
+{
+  "id": "2027-01-02-llm-serving-kv-cache-batching",
+  "date": "2027-01-02",
+  "title": "LLM Serving: Tokens, the KV Cache, and Continuous Batching",
+  "category": "system-design",
+  "lesson": "A large language model writes its answer one token at a time, where a token is a word or a piece of a word. Each new token depends on everything before it, so the model normally has to run once per output token. This makes serving an LLM different from serving a model that returns one prediction per request. Two requests to the same model can take very different amounts of time, and the server cannot know in advance how long an answer will be.\n\nEach request goes through two phases. In the first, called prefill, the model reads the whole prompt. The prompt is already known, so its tokens can be processed in parallel, and this phase is mostly limited by raw compute. In the second, called decode, the model produces output tokens one by one. Each step does little arithmetic but has to read the model's weights from memory, so decode is often limited by memory bandwidth. Users notice the phases separately. Time to first token covers waiting in the queue plus prefill, so long prompts make it worse. Time per output token describes how fast the rest of the answer streams in.\n\nTo avoid reprocessing the whole text at every step, the server keeps intermediate results for each earlier token, known as keys and values, in a KV cache. The cache saves a great deal of computation but uses a lot of GPU memory, and it grows with every token of prompt and output. The memory left after loading the model therefore limits how many conversations can run at once. When it runs out, the server must make requests wait, or pause some and either move their cache elsewhere or recompute it later. The cached results can also be shared. If many requests start with exactly the same text, such as a long system prompt, a server with prefix caching can process that text once and reuse the result. This works only up to the first token that differs, so put the fixed text first and the parts that change last.\n\nBatching lets many requests share each pass through the model, which makes much better use of the GPU. With static batching, a group of requests starts together and the batch ends only when the longest answer is done, so places held by short answers sit idle. Continuous batching instead revisits the batch at every step: finished requests leave at once and waiting ones take their places. Larger batches raise total throughput, but each user's tokens may arrive more slowly, so the batch limit is a tradeoff to set from your latency targets. Output limits, a bounded queue, and rate limits counted in tokens as well as requests help too, because one request with a huge prompt can cost far more than many small ones.",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "prompt": "A chat product adds 20 pages of reference text to every prompt. Answers stay the same length. Which measurement should get worse most directly?",
+      "options": [
+        "The number of output tokens",
+        "Time to first token",
+        "The size of the model's weights",
+        "The number of tools available"
+      ],
+      "answer": 1,
+      "explanation": "The model must read the whole prompt during prefill before it can produce the first output token."
+    },
+    {
+      "id": "q2",
+      "type": "fill_blank",
+      "prompt": "The memory structure that holds results for earlier tokens, so the model does not reprocess the whole text at each step, is called the ____ cache.",
+      "answer": "KV",
+      "acceptable": ["key-value", "key value", "KV cache", "key-value cache", "key/value"],
+      "explanation": "It stores the keys and values computed for each earlier token, trading GPU memory for much less computation."
+    },
+    {
+      "id": "q3",
+      "type": "mcq",
+      "prompt": "With static batching, one request in a batch of eight needs 2,000 output tokens and the others need about 50. What happens?",
+      "options": [
+        "The long request is cut off at 50 tokens",
+        "The long request finishes as quickly as the short ones",
+        "Seven places sit mostly idle until the long request finishes",
+        "The seven short requests are moved to another model"
+      ],
+      "answer": 2,
+      "explanation": "A static batch ends only when its longest answer is done, which is the waste that continuous batching removes."
+    },
+    {
+      "id": "q4",
+      "type": "mcq",
+      "prompt": "You want many requests to benefit from prefix caching. How should you arrange the prompt?",
+      "options": [
+        "Fixed instructions first, then the user's details",
+        "The user's name first, then fixed instructions",
+        "The current time first, then everything else",
+        "All parts in a random order"
+      ],
+      "answer": 0,
+      "explanation": "Reuse stops at the first token that differs, so anything that varies should come after the shared text."
+    },
+    {
+      "id": "q5",
+      "type": "true_false",
+      "prompt": "Raising the batch size increases total throughput and always makes each individual user's answer arrive faster.",
+      "answer": false,
+      "explanation": "Larger batches use the GPU better overall, but each step can take longer, so individual answers may stream more slowly."
+    },
+    {
+      "id": "q6",
+      "type": "ordering",
+      "prompt": "Order the life of one request on a busy server that uses continuous batching, first to last.",
+      "items": [
+        "Output tokens are generated one at a time",
+        "The request leaves and a waiting one takes its place",
+        "The request waits for a free place in the batch",
+        "The prompt is processed and its KV cache is filled"
+      ],
+      "answer": [2, 3, 0, 1],
+      "explanation": "A request must be admitted, then prefilled, then decoded, and its place is reused as soon as it finishes."
+    }
+  ]
+}
